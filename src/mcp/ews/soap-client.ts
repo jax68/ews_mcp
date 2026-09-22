@@ -1,0 +1,108 @@
+import axios, { AxiosInstance } from 'axios';
+import { NtlmClient } from 'axios-ntlm';
+import { Config } from '../config.js';
+
+/**
+ * SOAP HTTP client for Exchange Web Services.
+ * Supports Basic and NTLM authentication.
+ */
+export class SoapClient {
+  private client: AxiosInstance;
+  private ewsUrl: string;
+
+  constructor(config: Config) {
+    this.ewsUrl = config.ewsUrl;
+
+    if (config.ewsAuthType === 'ntlm') {
+      // Extract domain from username if format is DOMAIN\user
+      let domain = '';
+      let username = config.ewsUsername;
+      if (username.includes('\\')) {
+        const parts = username.split('\\');
+        domain = parts[0];
+        username = parts[1];
+      }
+
+      this.client = NtlmClient(
+        {
+          username,
+          password: config.ewsPassword,
+          domain,
+        },
+        {
+          headers: {
+            'Content-Type': 'text/xml; charset=utf-8',
+          },
+        }
+      );
+    } else {
+      // Basic auth
+      this.client = axios.create({
+        auth: {
+          username: config.ewsUsername,
+          password: config.ewsPassword,
+        },
+        headers: {
+          'Content-Type': 'text/xml; charset=utf-8',
+        },
+      });
+    }
+  }
+
+  /**
+   * Send a SOAP request to EWS.
+   */
+  async send(soapBody: string, impersonatedMailbox?: string): Promise<string> {
+    const envelope = this.wrapInEnvelope(soapBody, impersonatedMailbox);
+
+    try {
+      const response = await this.client.post(this.ewsUrl, envelope, {
+        headers: {
+          'Content-Type': 'text/xml; charset=utf-8',
+        },
+      });
+      return response.data;
+    } catch (error: any) {
+      if (error.response) {
+        throw new Error(
+          `EWS SOAP error (${error.response.status}): ${error.response.data?.substring(0, 500) || error.message}`
+        );
+      }
+      throw new Error(`EWS connection error: ${error.message}`);
+    }
+  }
+
+  private wrapInEnvelope(body: string, impersonatedMailbox?: string): string {
+    let impersonationBlock = '';
+    if (impersonatedMailbox) {
+      impersonationBlock = `
+        <t:ExchangeImpersonation>
+          <t:ConnectingSID>
+            <t:PrimarySmtpAddress>${escapeXml(impersonatedMailbox)}</t:PrimarySmtpAddress>
+          </t:ConnectingSID>
+        </t:ExchangeImpersonation>`;
+    }
+
+    return `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
+               xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types"
+               xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+  <soap:Header>
+    <t:RequestServerVersion Version="Exchange2013_SP1"/>
+    ${impersonationBlock}
+  </soap:Header>
+  <soap:Body>
+    ${body}
+  </soap:Body>
+</soap:Envelope>`;
+  }
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
