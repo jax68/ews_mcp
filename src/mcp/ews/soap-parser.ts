@@ -1,0 +1,391 @@
+import { XMLParser } from 'fast-xml-parser';
+import type {
+  FolderInfo,
+  MessageSummary,
+  Recipient,
+  AttachmentMeta,
+} from '../utils/types.js';
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  textNodeName: '#text',
+  isArray: (name) => {
+    // These elements should always be arrays
+    const arrayElements = [
+      'Folders', 'Folder', 'Items', 'Item', 'Message',
+      'ToRecipients', 'CcRecipients', 'BccRecipients',
+      'Mailbox', 'Attachment', 'FileAttachment',
+      'Category', 'ResponseMessages', 'FindFolderResponseMessage',
+      'FindItemResponseMessage', 'GetFolderResponseMessage',
+      'GetItemResponseMessage', 'CreateFolderResponseMessage',
+      'UpdateFolderResponseMessage', 'DeleteFolderResponseMessage',
+      'EmptyFolderResponseMessage', 'MoveFolderResponseMessage',
+      'CopyFolderResponseMessage', 'CreateItemResponseMessage',
+      'UpdateItemResponseMessage', 'DeleteItemResponseMessage',
+      'MoveItemResponseMessage', 'CopyItemResponseMessage',
+      'MarkAsJunkResponseMessage', 'GetAttachmentResponseMessage',
+      'CreateAttachmentResponseMessage', 'DeleteAttachmentResponseMessage',
+    ];
+    return arrayElements.includes(name);
+  },
+});
+
+/**
+ * Parse SOAP XML response.
+ */
+export function parseSoapResponse(xml: string): any {
+  return parser.parse(xml);
+}
+
+/**
+ * Extract the response message from a SOAP envelope.
+ */
+export function extractResponseMessage(parsed: any, operationName: string): any {
+  const body = parsed?.['soap:Envelope']?.['soap:Body'];
+  if (!body) throw new Error('Invalid SOAP response: no Body');
+
+  const responseKey = `m:${operationName}Response`;
+  const response = body[responseKey];
+  if (!response) throw new Error(`Invalid SOAP response: no ${responseKey}`);
+
+  const responseMessages = response['m:ResponseMessages'];
+  if (!responseMessages) throw new Error('No ResponseMessages in response');
+
+  // Find the first response message
+  const messageKey = Object.keys(responseMessages).find(k => k.endsWith('ResponseMessage'));
+  if (!messageKey) throw new Error('No ResponseMessage found');
+
+  const message = responseMessages[messageKey];
+  const msgArray = Array.isArray(message) ? message : [message];
+  const firstMsg = msgArray[0];
+
+  if (firstMsg?.['@_ResponseClass'] === 'Error') {
+    const errorMsg = firstMsg['m:MessageText'] || 'Unknown EWS error';
+    const errorCode = firstMsg['m:ResponseCode'] || '';
+    throw new Error(`EWS Error: ${errorCode} - ${errorMsg}`);
+  }
+
+  return firstMsg;
+}
+
+/**
+ * Parse a recipient (Mailbox element) into our format.
+ */
+function parseRecipient(mailbox: any): Recipient {
+  if (!mailbox) return { name: '', email: '' };
+  return {
+    name: mailbox['t:Name'] || '',
+    email: mailbox['t:EmailAddress'] || '',
+  };
+}
+
+/**
+ * Parse an array of recipients.
+ */
+function parseRecipients(recipients: any): Recipient[] {
+  if (!recipients) return [];
+  const mailboxes = recipients['t:Mailbox'];
+  if (!mailboxes) return [];
+  const arr = Array.isArray(mailboxes) ? mailboxes : [mailboxes];
+  return arr.map(parseRecipient);
+}
+
+/**
+ * Parse folder info from EWS response.
+ */
+export function parseFolderInfo(folder: any, path: string = ''): FolderInfo {
+  const info: FolderInfo = {
+    id: folder['t:FolderId']?.['@_Id'] || '',
+    display_name: folder['t:DisplayName'] || '',
+    path: path || folder['t:DisplayName'] || '',
+  };
+
+  if (folder['t:ChildFolderCount'] !== undefined) {
+    info.child_folder_count = parseInt(folder['t:ChildFolderCount'], 10);
+  }
+  if (folder['t:FolderClass'] !== undefined) {
+    info.folder_class = folder['t:FolderClass'];
+  }
+  if (folder['t:ParentFolderId']) {
+    info.parent_folder_id = folder['t:ParentFolderId']['@_Id'];
+  }
+  if (folder['t:EffectiveRights']) {
+    const rights = folder['t:EffectiveRights'];
+    const rightsList: string[] = [];
+    for (const [key, value] of Object.entries(rights)) {
+      if (value === 'true' || value === true) {
+        rightsList.push(key.replace('t:', ''));
+      }
+    }
+    info.effective_rights = rightsList;
+  }
+
+  return info;
+}
+
+/**
+ * Parse message info from EWS response.
+ */
+export function parseMessageInfo(item: any, requestedFields: string[]): MessageSummary {
+  const msg: MessageSummary = {
+    id: item['t:ItemId']?.['@_Id'] || '',
+    subject: item['t:Subject'] || '',
+  };
+
+  if (requestedFields.includes('from') && item['t:From']) {
+    msg.from = parseRecipient(item['t:From']['t:Mailbox']);
+  }
+  if (requestedFields.includes('to') && item['t:ToRecipients']) {
+    msg.to = parseRecipients(item['t:ToRecipients']);
+  }
+  if (requestedFields.includes('cc') && item['t:CcRecipients']) {
+    msg.cc = parseRecipients(item['t:CcRecipients']);
+  }
+  if (requestedFields.includes('bcc') && item['t:BccRecipients']) {
+    msg.bcc = parseRecipients(item['t:BccRecipients']);
+  }
+  if (requestedFields.includes('sender') && item['t:Sender']) {
+    msg.sender = parseRecipient(item['t:Sender']['t:Mailbox']);
+  }
+  if (requestedFields.includes('reply_to') && item['t:ReplyTo']) {
+    msg.reply_to = parseRecipients(item['t:ReplyTo']);
+  }
+  if (requestedFields.includes('date') && item['t:DateTimeReceived']) {
+    msg.date = item['t:DateTimeReceived'];
+  }
+  if (requestedFields.includes('sent_date') && item['t:DateTimeSent']) {
+    msg.sent_date = item['t:DateTimeSent'];
+  }
+  if (requestedFields.includes('body') && item['t:Body']) {
+    msg.body = typeof item['t:Body'] === 'object' ? item['t:Body']['#text'] || '' : item['t:Body'];
+  }
+  if (requestedFields.includes('body_preview') && item['t:Body']) {
+    const fullBody = typeof item['t:Body'] === 'object' ? item['t:Body']['#text'] || '' : item['t:Body'];
+    msg.body_preview = fullBody.substring(0, 255);
+  }
+  if (requestedFields.includes('body_type') && item['t:Body']) {
+    msg.body_type = typeof item['t:Body'] === 'object'
+      ? (item['t:Body']['@_BodyType']?.toLowerCase() === 'html' ? 'html' : 'text')
+      : 'text';
+  }
+  if (requestedFields.includes('is_read') && item['t:IsRead'] !== undefined) {
+    msg.is_read = item['t:IsRead'] === 'true' || item['t:IsRead'] === true;
+  }
+  if (requestedFields.includes('is_draft') && item['t:IsDraft'] !== undefined) {
+    msg.is_draft = item['t:IsDraft'] === 'true' || item['t:IsDraft'] === true;
+  }
+  if (requestedFields.includes('has_attachments') && item['t:HasAttachments'] !== undefined) {
+    msg.has_attachments = item['t:HasAttachments'] === 'true' || item['t:HasAttachments'] === true;
+  }
+  if (requestedFields.includes('attachments') && item['t:Attachments']) {
+    msg.attachments = parseAttachments(item['t:Attachments']);
+  }
+  if (requestedFields.includes('size') && item['t:Size'] !== undefined) {
+    msg.size = parseInt(item['t:Size'], 10);
+  }
+  if (requestedFields.includes('importance') && item['t:Importance']) {
+    const imp = item['t:Importance'].toLowerCase();
+    msg.importance = imp === 'high' ? 'high' : imp === 'low' ? 'low' : 'normal';
+  }
+  if (requestedFields.includes('categories') && item['t:Categories']) {
+    const cats = item['t:Categories']['t:String'];
+    msg.categories = cats ? (Array.isArray(cats) ? cats : [cats]) : [];
+  }
+  if (requestedFields.includes('internet_message_id') && item['t:InternetMessageId']) {
+    msg.internet_message_id = item['t:InternetMessageId'];
+  }
+  if (requestedFields.includes('in_reply_to') && item['t:InReplyTo']) {
+    msg.in_reply_to = item['t:InReplyTo'];
+  }
+  if (requestedFields.includes('conversation_id') && item['t:ConversationId']) {
+    msg.conversation_id = item['t:ConversationId']['@_Id'] || '';
+  }
+  if (requestedFields.includes('folder_id') && item['t:ParentFolderId']) {
+    msg.folder_id = item['t:ParentFolderId']['@_Id'] || '';
+  }
+
+  return msg;
+}
+
+/**
+ * Parse attachments from EWS response.
+ */
+function parseAttachments(attachments: any): AttachmentMeta[] {
+  const result: AttachmentMeta[] = [];
+
+  const fileAttachments = attachments['t:FileAttachment'];
+  if (fileAttachments) {
+    const arr = Array.isArray(fileAttachments) ? fileAttachments : [fileAttachments];
+    for (const att of arr) {
+      result.push({
+        id: att['t:AttachmentId']?.['@_Id'] || '',
+        file_name: att['t:Name'] || '',
+        content_type: att['t:ContentType'] || 'application/octet-stream',
+        size: parseInt(att['t:Size'] || '0', 10),
+      });
+    }
+  }
+
+  const itemAttachments = attachments['t:ItemAttachment'];
+  if (itemAttachments) {
+    const arr = Array.isArray(itemAttachments) ? itemAttachments : [itemAttachments];
+    for (const att of arr) {
+      result.push({
+        id: att['t:AttachmentId']?.['@_Id'] || '',
+        file_name: att['t:Name'] || '',
+        content_type: 'message/rfc822',
+        size: parseInt(att['t:Size'] || '0', 10),
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Parse folders from FindFolder response.
+ */
+export function parseFolders(responseMessage: any, parentPath: string = ''): FolderInfo[] {
+  const rootFolder = responseMessage['m:RootFolder'];
+  if (!rootFolder) return [];
+
+  const folders = rootFolder['t:Folders']?.['t:Folder'];
+  if (!folders) return [];
+
+  const arr = Array.isArray(folders) ? folders : [folders];
+  return arr.map(f => {
+    const name = f['t:DisplayName'] || '';
+    const path = parentPath ? `${parentPath}/${name}` : name;
+    return parseFolderInfo(f, path);
+  });
+}
+
+/**
+ * Parse messages from FindItem response.
+ */
+export function parseMessages(
+  responseMessage: any,
+  requestedFields: string[]
+): { messages: MessageSummary[]; totalCount: number } {
+  const rootFolder = responseMessage['m:RootFolder'];
+  if (!rootFolder) return { messages: [], totalCount: 0 };
+
+  const totalCount = parseInt(rootFolder['@_TotalItemsInView'] || '0', 10);
+  const items = rootFolder['t:Items']?.['t:Message'];
+  if (!items) return { messages: [], totalCount };
+
+  const arr = Array.isArray(items) ? items : [items];
+  const messages = arr.map(item => parseMessageInfo(item, requestedFields));
+
+  return { messages, totalCount };
+}
+
+/**
+ * Parse a single item from GetItem response.
+ */
+export function parseGetItemResponse(responseMessage: any, requestedFields: string[]): MessageSummary {
+  const items = responseMessage['m:Items'];
+  if (!items) throw new Error('No Items in GetItem response');
+
+  const message = items['t:Message'];
+  if (!message) throw new Error('No Message in GetItem response');
+
+  const msgArray = Array.isArray(message) ? message : [message];
+  return parseMessageInfo(msgArray[0], requestedFields);
+}
+
+/**
+ * Parse created item IDs from CreateItem response.
+ */
+export function parseCreatedItemIds(responseMessage: any): string[] {
+  const items = responseMessage['m:Items'];
+  if (!items) return [];
+
+  const message = items['t:Message'];
+  if (!message) return [];
+
+  const arr = Array.isArray(message) ? message : [message];
+  return arr.map(m => m['t:ItemId']?.['@_Id'] || '').filter(Boolean);
+}
+
+/**
+ * Parse attachment from GetAttachment response.
+ */
+export function parseAttachment(responseMessage: any): {
+  id: string;
+  file_name: string;
+  content_type: string;
+  size: number;
+  content: string;
+} {
+  const attachments = responseMessage['m:Attachments'];
+  if (!attachments) throw new Error('No Attachments in response');
+
+  const fileAtt = attachments['t:FileAttachment'];
+  if (!fileAtt) throw new Error('No FileAttachment in response');
+
+  const arr = Array.isArray(fileAtt) ? fileAtt : [fileAtt];
+  const att = arr[0];
+
+  return {
+    id: att['t:AttachmentId']?.['@_Id'] || '',
+    file_name: att['t:Name'] || '',
+    content_type: att['t:ContentType'] || 'application/octet-stream',
+    size: parseInt(att['t:Size'] || '0', 10),
+    content: att['t:Content'] || '',
+  };
+}
+
+/**
+ * Parse created attachment IDs from CreateAttachment response.
+ */
+export function parseCreatedAttachmentIds(responseMessage: any): AttachmentMeta[] {
+  const attachments = responseMessage['m:Attachments'];
+  if (!attachments) return [];
+
+  const result: AttachmentMeta[] = [];
+
+  const fileAtts = attachments['t:FileAttachment'];
+  if (fileAtts) {
+    const arr = Array.isArray(fileAtts) ? fileAtts : [fileAtts];
+    for (const att of arr) {
+      result.push({
+        id: att['t:AttachmentId']?.['@_Id'] || '',
+        file_name: att['t:Name'] || '',
+        content_type: att['t:ContentType'] || 'application/octet-stream',
+        size: parseInt(att['t:Size'] || '0', 10),
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Parse moved/copied item ID from MoveItem/CopyItem response.
+ */
+export function parseMovedItemId(responseMessage: any): string {
+  const items = responseMessage['m:Items'];
+  if (!items) return '';
+
+  const message = items['t:Message'];
+  if (!message) return '';
+
+  const arr = Array.isArray(message) ? message : [message];
+  return arr[0]?.['t:ItemId']?.['@_Id'] || '';
+}
+
+/**
+ * Parse moved/copied folder ID from MoveFolder/CopyFolder response.
+ */
+export function parseMovedFolderId(responseMessage: any): string {
+  const folders = responseMessage['m:Folders'];
+  if (!folders) return '';
+
+  const folder = folders['t:Folder'];
+  if (!folder) return '';
+
+  const arr = Array.isArray(folder) ? folder : [folder];
+  return arr[0]?.['t:FolderId']?.['@_Id'] || '';
+}
