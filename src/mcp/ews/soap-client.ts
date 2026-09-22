@@ -1,13 +1,21 @@
-import axios, { AxiosInstance } from 'axios';
+import axios from 'axios';
 import { NtlmClient } from 'axios-ntlm';
 import { Config } from '../config.js';
+
+/**
+ * Minimal interface for our HTTP client — avoids type conflicts
+ * between axios and axios-ntlm's bundled axios versions.
+ */
+interface HttpClient {
+  post(url: string, data: any, config?: any): Promise<{ data: string }>;
+}
 
 /**
  * SOAP HTTP client for Exchange Web Services.
  * Supports Basic and NTLM authentication.
  */
 export class SoapClient {
-  private client: AxiosInstance;
+  private client: HttpClient;
   private ewsUrl: string;
 
   constructor(config: Config) {
@@ -34,7 +42,7 @@ export class SoapClient {
             'Content-Type': 'text/xml; charset=utf-8',
           },
         }
-      );
+      ) as unknown as HttpClient;
     } else {
       // Basic auth
       this.client = axios.create({
@@ -64,8 +72,11 @@ export class SoapClient {
       return response.data;
     } catch (error: any) {
       if (error.response) {
+        const body = typeof error.response.data === 'string'
+          ? error.response.data.substring(0, 500)
+          : JSON.stringify(error.response.data)?.substring(0, 500);
         throw new Error(
-          `EWS SOAP error (${error.response.status}): ${error.response.data?.substring(0, 500) || error.message}`
+          `EWS SOAP error (${error.response.status}): ${body || error.message}`
         );
       }
       throw new Error(`EWS connection error: ${error.message}`);
