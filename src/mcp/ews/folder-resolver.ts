@@ -10,6 +10,7 @@ import {
   parseFolders,
 } from './soap-parser.js';
 import { parseFolderPath, getWellKnownId, isSingleWellKnown } from '../utils/well-known.js';
+import { SOAP_ACTIONS } from './types.js';
 import type { FolderInfo } from '../utils/types.js';
 
 /**
@@ -124,7 +125,7 @@ export class FolderResolver {
     console.error(`[FolderResolver] Parent ID resolved: ${parentId}`);
     const soapBody = buildFindFolder(parentId);
     console.error(`[FolderResolver] Sending FindFolder request`);
-    const response = await this.client.send(soapBody, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder, mailbox);
     console.error(`[FolderResolver] Response received, parsing...`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
@@ -143,7 +144,7 @@ export class FolderResolver {
 
     const soapBody = buildGetDistinguishedFolder(distinguishedId);
     console.error(`[FolderResolver] Sending GetFolder request`);
-    const response = await this.client.send(soapBody, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder, mailbox);
     console.error(`[FolderResolver] GetFolder response received`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetFolder');
@@ -163,7 +164,7 @@ export class FolderResolver {
 
   private async findChildFolder(parentId: string, childName: string, mailbox?: string): Promise<string | null> {
     const soapBody = buildFindFolder(parentId);
-    const response = await this.client.send(soapBody, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder, mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
 
@@ -185,7 +186,7 @@ export class FolderResolver {
 
   private async createChildFolder(parentId: string, name: string, mailbox?: string): Promise<string> {
     const soapBody = buildCreateFolder(name, parentId);
-    const response = await this.client.send(soapBody, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateFolder, mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CreateFolder');
 
