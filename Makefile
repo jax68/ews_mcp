@@ -1,42 +1,42 @@
-.PHONY: help rebuild up down restart logs clean dev status
+.PHONY: help rebuild up down restart logs logs-follow clean dev status
 
 # Default target
 help:
 	@echo "Exchange EWS MCP Server - Docker Commands"
 	@echo ""
 	@echo "Usage:"
-	@echo "  make rebuild    - Full rebuild without cache (use after code changes)"
-	@echo "  make up         - Start containers"
-	@echo "  make down       - Stop and remove containers"
-	@echo "  make restart    - Stop and start containers"
-	@echo "  make logs       - Show last 50 log lines"
-	@echo "  make logs-follow- Follow logs in real-time"
-	@echo "  make clean      - Remove containers, images, and build cache"
-	@echo "  make dev        - Full rebuild + start + follow logs (for development)"
-	@echo "  make status     - Show container status"
+	@echo "  make rebuild      - Full rebuild without cache (use after code changes)"
+	@echo "  make up           - Start containers"
+	@echo "  make down         - Stop and remove containers"
+	@echo "  make restart      - Stop and start containers"
+	@echo "  make logs         - Show last 50 log lines"
+	@echo "  make logs-follow  - Follow logs in real-time"
+	@echo "  make clean        - Remove containers, images, and build cache"
+	@echo "  make dev          - Full rebuild + start + follow logs (for development)"
+	@echo "  make status       - Show container status"
 	@echo ""
 
 # Full rebuild without cache (most important command!)
 rebuild:
-	@echo "🔨 Stopping containers..."
+	@echo "[1/3] Stopping containers..."
 	@docker compose down
-	@echo "🧹 Cleaning Docker build cache..."
+	@echo "[2/3] Cleaning Docker build cache..."
 	@docker builder prune -a -f
-	@echo "🏗️  Building without cache..."
+	@echo "[3/3] Building without cache..."
 	@docker compose build --no-cache
-	@echo "✅ Rebuild complete!"
+	@echo "Rebuild complete!"
 
 # Start containers
 up:
-	@echo "🚀 Starting containers..."
+	@echo "Starting containers..."
 	@docker compose up -d
-	@echo "✅ Containers started!"
+	@echo "Containers started!"
 
 # Stop containers
 down:
-	@echo "🛑 Stopping containers..."
+	@echo "Stopping containers..."
 	@docker compose down
-	@echo "✅ Containers stopped!"
+	@echo "Containers stopped!"
 
 # Restart containers
 restart: down up
@@ -51,17 +51,17 @@ logs-follow:
 
 # Full clean (remove everything)
 clean:
-	@echo "🧹 Removing containers..."
+	@echo "[1/3] Removing containers..."
 	@docker compose down
-	@echo "🗑️  Removing images..."
+	@echo "[2/3] Removing images..."
 	@docker compose rm -f
-	@echo "🧹 Cleaning build cache..."
+	@echo "[3/3] Cleaning build cache..."
 	@docker builder prune -a -f
-	@echo "✅ Clean complete!"
+	@echo "Clean complete!"
 
 # Development mode: rebuild + start + follow logs
 dev: rebuild up
-	@echo "📋 Following logs (Ctrl+C to stop)..."
+	@echo "Following logs (Ctrl+C to stop)..."
 	@docker compose logs -f exchange-ews-mcp
 
 # Show container status

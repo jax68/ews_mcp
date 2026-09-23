@@ -32,24 +32,14 @@ The server will be available at `http://localhost:3000/mcp`.
 
 ### Helper Scripts
 
-For convenience, use the provided helper scripts:
+For convenience, use the provided Makefile:
 
-**Linux/macOS (Makefile):**
 ```bash
 make dev          # Full rebuild + start + follow logs (most common during development)
 make rebuild      # Rebuild without cache
 make logs         # Show last 50 log lines
 make logs-follow  # Follow logs in real-time
 make help         # Show all available commands
-```
-
-**Windows (PowerShell):**
-```powershell
-.\make.ps1 dev          # Full rebuild + start + follow logs
-.\make.ps1 rebuild      # Rebuild without cache
-.\make.ps1 logs         # Show last 50 log lines
-.\make.ps1 logs-follow  # Follow logs in real-time
-.\make.ps1 help         # Show all available commands
 ```
 
 ### Local development
