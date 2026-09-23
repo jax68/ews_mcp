@@ -23,7 +23,7 @@ export function createServer(config: Config): McpServer {
   console.error(`[Server] Creating MCP server...`);
   const server = new McpServer({
     name: 'exchange-ews-mcp',
-    version: '1.0.0',
+    version: '0.1.1',
   });
 
   console.error(`[Server] Creating SoapClient with auth: ${config.ewsAuthType}`);

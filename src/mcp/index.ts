@@ -7,6 +7,8 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 
 
 async function main() {
+  console.error('EWS MCP Server v0.1.1');
+  
   const config = loadConfig();
 
   // Log configuration (except password)
