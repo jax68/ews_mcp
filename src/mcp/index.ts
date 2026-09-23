@@ -138,6 +138,7 @@ async function main() {
     app.post('/messages', async (req, res) => {
       const sessionId = req.query.sessionId as string;
       console.error(`[SSE] POST /messages for session ${sessionId}`);
+      console.error(`[SSE] Request body:`, JSON.stringify((req as any).body));
 
       if (!sessionId) {
         res.status(400).json({ error: 'Missing sessionId parameter' });
@@ -152,9 +153,12 @@ async function main() {
       }
 
       try {
+        console.error(`[SSE] Calling handlePostMessage...`);
         await transport.handlePostMessage(req, res, (req as any).body);
+        console.error(`[SSE] handlePostMessage completed`);
       } catch (err: any) {
         console.error('[SSE] Error handling message:', err.message);
+        console.error('[SSE] Stack:', err.stack);
         if (!res.headersSent) {
           res.status(500).json({ error: 'Internal server error', details: err.message });
         }
