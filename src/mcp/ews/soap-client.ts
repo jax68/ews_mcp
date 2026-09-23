@@ -54,18 +54,19 @@ export class SoapClient {
 
       console.error(`[SoapClient] NTLM client created`);
     } else {
-      // Basic auth
-      console.error(`[SoapClient] Using Basic auth`);
+      // Basic auth — preemptive (send Authorization header immediately)
+      console.error(`[SoapClient] Using Basic auth (preemptive)`);
+      const base64Credentials = Buffer.from(
+        `${config.ewsUsername}:${config.ewsPassword}`
+      ).toString('base64');
+
       this.client = axios.create({
-        auth: {
-          username: config.ewsUsername,
-          password: config.ewsPassword,
-        },
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
+          'Authorization': `Basic ${base64Credentials}`,
         },
       });
-      console.error(`[SoapClient] Basic auth client created`);
+      console.error(`[SoapClient] Basic auth client created (preemptive)`);
     }
   }
 
@@ -79,11 +80,15 @@ export class SoapClient {
     console.error(`[EWS] Auth type: ${this.authType}`);
 
     try {
-      const response = await this.client.post(this.ewsUrl, envelope, {
+      const requestConfig = {
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
         },
-      });
+      };
+      
+      console.error(`[EWS] Request headers:`, JSON.stringify(requestConfig.headers));
+      
+      const response = await this.client.post(this.ewsUrl, envelope, requestConfig);
       console.error(`[EWS] Response status: ${response.status}`);
       return response.data;
     } catch (error: any) {
