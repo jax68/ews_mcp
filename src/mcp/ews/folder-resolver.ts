@@ -108,18 +108,24 @@ export class FolderResolver {
    * List child folders of a given path.
    */
   async listChildren(folderPath: string, mailbox?: string): Promise<FolderInfo[]> {
+    console.error(`[FolderResolver] listChildren called for: ${folderPath}`);
     let parentId: string;
 
     if (isSingleWellKnown(folderPath)) {
       const segments = parseFolderPath(folderPath);
       const distinguished = getWellKnownId(segments[0])!;
+      console.error(`[FolderResolver] Resolving well-known folder: ${distinguished}`);
       parentId = await this.resolveDistinguishedFolder(distinguished, mailbox);
     } else {
+      console.error(`[FolderResolver] Resolving path: ${folderPath}`);
       parentId = await this.resolve(folderPath, mailbox);
     }
 
+    console.error(`[FolderResolver] Parent ID resolved: ${parentId}`);
     const soapBody = buildFindFolder(parentId);
+    console.error(`[FolderResolver] Sending FindFolder request`);
     const response = await this.client.send(soapBody, mailbox);
+    console.error(`[FolderResolver] Response received, parsing...`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
     const parentPath = folderPath === 'msgfolderroot' ? '' : folderPath;
@@ -127,14 +133,18 @@ export class FolderResolver {
   }
 
   private async resolveDistinguishedFolder(distinguishedId: string, mailbox?: string): Promise<string> {
+    console.error(`[FolderResolver] resolveDistinguishedFolder: ${distinguishedId}`);
     const cacheKey = `${mailbox || ''}:__distinguished__:${distinguishedId}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
+      console.error(`[FolderResolver] Using cached ID`);
       return cached.id;
     }
 
     const soapBody = buildGetDistinguishedFolder(distinguishedId);
+    console.error(`[FolderResolver] Sending GetFolder request`);
     const response = await this.client.send(soapBody, mailbox);
+    console.error(`[FolderResolver] GetFolder response received`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetFolder');
 
@@ -146,6 +156,7 @@ export class FolderResolver {
     const id = arr[0]?.['t:FolderId']?.['@_Id'];
     if (!id) throw new Error(`Cannot resolve distinguished folder: ${distinguishedId}`);
 
+    console.error(`[FolderResolver] Resolved to ID: ${id}`);
     this.setCache(cacheKey, id);
     return id;
   }

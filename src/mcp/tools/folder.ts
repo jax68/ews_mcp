@@ -28,8 +28,11 @@ export class FolderTools {
     additional_fields?: FolderAdditionalField[];
     mailbox?: string;
   }): Promise<{ folders: FolderInfo[]; total_count: number; returned_count: number }> {
+    console.error(`[FolderTools] listFolders called with:`, JSON.stringify(args));
     const parentPath = args.folder || 'msgfolderroot';
+    console.error(`[FolderTools] Resolving parent path: ${parentPath}`);
     const children = await this.resolver.listChildren(parentPath, args.mailbox);
+    console.error(`[FolderTools] Found ${children.length} children`);
 
     return {
       folders: children,
