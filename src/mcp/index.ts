@@ -3,9 +3,10 @@ import { createServer } from './server.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import http from 'http';
+import { VERSION } from './version.js';
 
 async function main() {
-  console.log('EWS MCP Server v0.1.1');
+  console.log(`EWS MCP Server v${VERSION}`);
   
   const config = loadConfig();
 
@@ -49,7 +50,7 @@ async function main() {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           name: 'Exchange EWS MCP Server',
-          version: '0.1.1',
+          version: VERSION,
           endpoints: {
             streamable_http: '/mcp',
           },
