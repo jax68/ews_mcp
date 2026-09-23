@@ -77,14 +77,18 @@ async function main() {
       console.error(`[Streamable HTTP] Handling request, body:`, JSON.stringify((req as any).body));
       try {
         if (!streamableTransport) {
+          console.error('[Streamable HTTP] Creating new transport...');
           streamableTransport = new StreamableHTTPServerTransport({
             sessionIdGenerator: undefined, // stateless mode
           });
           const mcpServer = createServer(config);
+          console.error('[Streamable HTTP] Connecting server to transport...');
           await mcpServer.connect(streamableTransport);
           console.error('[Streamable HTTP] Transport initialized');
         }
+        console.error('[Streamable HTTP] Calling handleRequest...');
         await streamableTransport.handleRequest(req, res, (req as any).body);
+        console.error('[Streamable HTTP] handleRequest completed');
       } catch (err: any) {
         console.error('[Streamable HTTP] Error:', err.message);
         console.error('[Streamable HTTP] Stack:', err.stack);
