@@ -23,6 +23,10 @@ export class SoapClient {
     this.ewsUrl = config.ewsUrl;
     this.authType = config.ewsAuthType;
 
+    console.error(`[SoapClient] Initializing with auth type: ${config.ewsAuthType}`);
+    console.error(`[SoapClient] EWS URL: ${config.ewsUrl}`);
+    console.error(`[SoapClient] Username: ${config.ewsUsername}`);
+
     if (config.ewsAuthType === 'ntlm') {
       // Extract domain from username if format is DOMAIN\user
       let domain = '';
@@ -32,6 +36,8 @@ export class SoapClient {
         domain = parts[0];
         username = parts[1];
       }
+
+      console.error(`[SoapClient] NTLM - Domain: "${domain}", Username: "${username}"`);
 
       this.client = NtlmClient(
         {
@@ -45,8 +51,11 @@ export class SoapClient {
           },
         }
       ) as unknown as HttpClient;
+
+      console.error(`[SoapClient] NTLM client created`);
     } else {
       // Basic auth
+      console.error(`[SoapClient] Using Basic auth`);
       this.client = axios.create({
         auth: {
           username: config.ewsUsername,
@@ -56,6 +65,7 @@ export class SoapClient {
           'Content-Type': 'text/xml; charset=utf-8',
         },
       });
+      console.error(`[SoapClient] Basic auth client created`);
     }
   }
 
