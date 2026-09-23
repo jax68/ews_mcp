@@ -18,10 +18,14 @@ export class SoapClient {
   private client: HttpClient;
   private ewsUrl: string;
   private authType: string;
+  private username: string;
+  private password: string;
 
   constructor(config: Config) {
     this.ewsUrl = config.ewsUrl;
     this.authType = config.ewsAuthType;
+    this.username = config.ewsUsername;
+    this.password = config.ewsPassword;
 
     console.error(`[SoapClient] Initializing with auth type: ${config.ewsAuthType}`);
     console.error(`[SoapClient] EWS URL: ${config.ewsUrl}`);
@@ -80,15 +84,26 @@ export class SoapClient {
     console.error(`[EWS] Auth type: ${this.authType}`);
 
     try {
-      const requestConfig = {
-        headers: {
-          'Content-Type': 'text/xml; charset=utf-8',
-        },
+      // For Basic auth, ensure Authorization header is present
+      const requestHeaders: any = {
+        'Content-Type': 'text/xml; charset=utf-8',
       };
       
-      console.error(`[EWS] Request headers:`, JSON.stringify(requestConfig.headers));
+      // If using Basic auth with preemptive mode, add Authorization header
+      if (this.authType === 'basic') {
+        const base64Credentials = Buffer.from(
+          `${this.username}:${this.password}`
+        ).toString('base64');
+        requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
+        console.error(`[EWS] Basic auth header added: ${requestHeaders['Authorization'].substring(0, 20)}...`);
+      }
       
-      const response = await this.client.post(this.ewsUrl, envelope, requestConfig);
+      console.error(`[EWS] Sending POST request with headers:`, JSON.stringify(requestHeaders));
+      
+      const response = await this.client.post(this.ewsUrl, envelope, {
+        headers: requestHeaders,
+      });
+      
       console.error(`[EWS] Response status: ${response.status}`);
       return response.data;
     } catch (error: any) {
