@@ -7,7 +7,7 @@ import { Config } from '../config.js';
  * between axios and axios-ntlm's bundled axios versions.
  */
 interface HttpClient {
-  post(url: string, data: any, config?: any): Promise<{ data: string }>;
+  post(url: string, data: any, config?: any): Promise<{ data: string; status?: number; statusText?: string; headers?: any }>;
 }
 
 /**
@@ -17,9 +17,11 @@ interface HttpClient {
 export class SoapClient {
   private client: HttpClient;
   private ewsUrl: string;
+  private authType: string;
 
   constructor(config: Config) {
     this.ewsUrl = config.ewsUrl;
+    this.authType = config.ewsAuthType;
 
     if (config.ewsAuthType === 'ntlm') {
       // Extract domain from username if format is DOMAIN\user
@@ -63,14 +65,28 @@ export class SoapClient {
   async send(soapBody: string, impersonatedMailbox?: string): Promise<string> {
     const envelope = this.wrapInEnvelope(soapBody, impersonatedMailbox);
 
+    console.error(`[EWS] Sending request to ${this.ewsUrl}`);
+    console.error(`[EWS] Auth type: ${this.authType}`);
+
     try {
       const response = await this.client.post(this.ewsUrl, envelope, {
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
         },
       });
+      console.error(`[EWS] Response status: ${response.status}`);
       return response.data;
     } catch (error: any) {
+      console.error(`[EWS] Error details:`, {
+        message: error.message,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        headers: error.response?.headers,
+        data: typeof error.response?.data === 'string' 
+          ? error.response.data.substring(0, 300)
+          : JSON.stringify(error.response?.data)?.substring(0, 300),
+      });
+
       if (error.response) {
         const body = typeof error.response.data === 'string'
           ? error.response.data.substring(0, 500)
