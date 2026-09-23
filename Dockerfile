@@ -12,8 +12,8 @@ RUN npm ci --ignore-scripts
 # Copy MCP source code
 COPY src/mcp/ ./src/mcp/
 
-# Build TypeScript with timestamp to bust cache
-RUN echo "Building at $(date)" && npx tsc -p tsconfig.mcp.json
+# Clean and build TypeScript with timestamp to bust cache
+RUN rm -rf dist && echo "Building at $(date)" && npx tsc -p tsconfig.mcp.json && echo "Build completed at $(date)"
 
 # Production stage
 FROM node:20-alpine
