@@ -74,7 +74,10 @@ async function main() {
     let streamableTransport: StreamableHTTPServerTransport | null = null;
 
     app.all('/mcp', async (req, res) => {
-      console.error(`[Streamable HTTP] Handling request, body:`, JSON.stringify((req as any).body));
+      console.error(`[Streamable HTTP] ${req.method} /mcp`);
+      console.error(`[Streamable HTTP] Headers:`, JSON.stringify(req.headers));
+      console.error(`[Streamable HTTP] Body:`, JSON.stringify((req as any).body));
+      
       try {
         if (!streamableTransport) {
           console.error('[Streamable HTTP] Creating new transport...');
