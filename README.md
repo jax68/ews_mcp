@@ -160,29 +160,14 @@ Add to `claude_desktop_config.json`:
 
 ### n8n / OpenWebUI
 
-The server exposes two HTTP endpoints:
-
-| Endpoint | Protocol | Use with |
-|----------|----------|----------|
-| `/mcp` | Streamable HTTP (new) | Claude Desktop, modern MCP clients |
-| `/sse` | SSE (legacy) | n8n, OpenWebUI, older clients |
-
-**For n8n**, use the SSE endpoint:
+The server exposes Streamable HTTP endpoint:
 
 ```
-MCP SSE Endpoint URL: http://host.docker.internal:3000/sse
+MCP Endpoint URL: http://host.docker.internal:3000/mcp
 Authentication: None
 ```
 
-**For OpenWebUI**, try both:
-
-```
-# Try Streamable HTTP first:
-http://host.docker.internal:3000/mcp
-
-# If that doesn't work, use SSE:
-http://host.docker.internal:3000/sse
-```
+**Note:** n8n requires `Accept: application/json, text/event-stream` header for Streamable HTTP. If connection fails, check n8n MCP Client node settings.
 
 ## License
 
