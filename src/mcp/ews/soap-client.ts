@@ -78,18 +78,22 @@ export class SoapClient {
 
   /**
    * Send a SOAP request to EWS.
+   * @param soapBody - The SOAP operation XML (e.g. <m:FindFolder>...</m:FindFolder>)
+   * @param soapAction - The SOAPAction header value (REQUIRED by Exchange)
+   * @param impersonatedMailbox - Optional mailbox for impersonation
    */
-  async send(soapBody: string, impersonatedMailbox?: string): Promise<string> {
+  async send(soapBody: string, soapAction: string, impersonatedMailbox?: string): Promise<string> {
     const envelope = this.wrapInEnvelope(soapBody, impersonatedMailbox);
 
     console.error(`[EWS] Sending request to ${this.ewsUrl}`);
-    console.error(`[EWS] Auth type: ${this.authType}`);
+    console.error(`[EWS] SOAPAction: ${soapAction}`);
 
     try {
-      console.error(`[EWS] Sending POST request`);
-      
-      // Headers are already set in constructor (including Authorization for Basic auth)
-      const response = await this.client.post(this.ewsUrl, envelope);
+      const response = await this.client.post(this.ewsUrl, envelope, {
+        headers: {
+          'SOAPAction': soapAction,
+        },
+      });
       
       console.error(`[EWS] Response status: ${response.status}`);
       return response.data;

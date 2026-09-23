@@ -78,3 +78,29 @@ export const IMPORTANCE_MAP: Record<string, string> = {
   normal: 'Normal',
   high: 'High',
 };
+
+/**
+ * SOAPAction header values for each EWS operation.
+ * Exchange REQUIRES this header for every SOAP request.
+ */
+export const SOAP_ACTIONS = {
+  FindFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/FindFolder',
+  GetFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/GetFolder',
+  CreateFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/CreateFolder',
+  UpdateFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/UpdateFolder',
+  DeleteFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/DeleteFolder',
+  EmptyFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/EmptyFolder',
+  MoveFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/MoveFolder',
+  CopyFolder: 'http://schemas.microsoft.com/exchange/services/2006/messages/CopyFolder',
+  FindItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/FindItem',
+  GetItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/GetItem',
+  CreateItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/CreateItem',
+  UpdateItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/UpdateItem',
+  DeleteItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/DeleteItem',
+  MoveItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/MoveItem',
+  CopyItem: 'http://schemas.microsoft.com/exchange/services/2006/messages/CopyItem',
+  MarkAsJunk: 'http://schemas.microsoft.com/exchange/services/2006/messages/MarkAsJunk',
+  GetAttachment: 'http://schemas.microsoft.com/exchange/services/2006/messages/GetAttachment',
+  CreateAttachment: 'http://schemas.microsoft.com/exchange/services/2006/messages/CreateAttachment',
+  DeleteAttachment: 'http://schemas.microsoft.com/exchange/services/2006/messages/DeleteAttachment',
+} as const;

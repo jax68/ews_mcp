@@ -18,7 +18,7 @@ import {
   parseCreatedItemIds,
   parseMovedItemId,
 } from '../ews/soap-parser.js';
-import { IMPORTANCE_MAP } from '../ews/types.js';
+import { IMPORTANCE_MAP, SOAP_ACTIONS } from '../ews/types.js';
 import {
   SEARCH_MESSAGE_DEFAULT_FIELDS,
   GET_MESSAGE_DEFAULT_FIELDS,
@@ -38,9 +38,6 @@ export class MessageTools {
     private resolver: FolderResolver
   ) {}
 
-  /**
-   * search_messages: Search messages in a folder using AQS query.
-   */
   async searchMessages(args: {
     folder?: string;
     query?: string;
@@ -64,7 +61,7 @@ export class MessageTools {
       args.query,
       args.sort_by
     );
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindItem');
     const { messages, totalCount } = parseMessages(msg, fields);
@@ -76,9 +73,6 @@ export class MessageTools {
     };
   }
 
-  /**
-   * get_message: Get a single message by ID.
-   */
   async getMessage(args: {
     message_id: string;
     additional_fields?: MessageAdditionalField[];
@@ -86,15 +80,12 @@ export class MessageTools {
   }): Promise<MessageSummary> {
     const fields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const soapBody = buildGetItem(args.message_id, fields);
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetItem');
     return parseGetItemResponse(msg, fields);
   }
 
-  /**
-   * send_message: Create and optionally send a message.
-   */
   async sendMessage(args: {
     to: string[];
     subject: string;
@@ -121,7 +112,7 @@ export class MessageTools {
       importance,
       sendIt
     );
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CreateItem');
     const ids = parseCreatedItemIds(msg);
@@ -132,9 +123,6 @@ export class MessageTools {
     };
   }
 
-  /**
-   * update_message: Update an existing message (draft or sent).
-   */
   async updateMessage(args: {
     message_id: string;
     subject?: string;
@@ -155,16 +143,13 @@ export class MessageTools {
       bcc: args.bcc,
       isRead: args.is_read,
     });
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'UpdateItem');
 
     return { success: true };
   }
 
-  /**
-   * delete_message: Delete a message.
-   */
   async deleteMessage(args: {
     message_id: string;
     delete_type?: DeleteType;
@@ -172,16 +157,13 @@ export class MessageTools {
   }): Promise<{ success: boolean }> {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     const soapBody = buildDeleteItem(args.message_id, deleteType);
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'DeleteItem');
 
     return { success: true };
   }
 
-  /**
-   * move_message: Move a message to a destination folder (creates path if needed).
-   */
   async moveMessage(args: {
     message_id: string;
     destination: string;
@@ -189,7 +171,7 @@ export class MessageTools {
   }): Promise<{ success: boolean; new_message_id: string }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveItem(args.message_id, destId);
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'MoveItem');
     const newId = parseMovedItemId(msg);
@@ -197,9 +179,6 @@ export class MessageTools {
     return { success: true, new_message_id: newId };
   }
 
-  /**
-   * copy_message: Copy a message to a destination folder (creates path if needed).
-   */
   async copyMessage(args: {
     message_id: string;
     destination: string;
@@ -207,7 +186,7 @@ export class MessageTools {
   }): Promise<{ success: boolean; new_message_id: string }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyItem(args.message_id, destId);
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem, args.mailbox);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CopyItem');
     const newId = parseMovedItemId(msg);
@@ -215,9 +194,6 @@ export class MessageTools {
     return { success: true, new_message_id: newId };
   }
 
-  /**
-   * mark_as_junk: Mark messages as junk (or not junk).
-   */
   async markAsJunk(args: {
     message_ids: string[];
     is_junk?: boolean;
@@ -227,7 +203,7 @@ export class MessageTools {
     const isJunk = args.is_junk !== undefined ? args.is_junk : true;
     const moveItem = args.move_item !== undefined ? args.move_item : true;
     const soapBody = buildMarkAsJunk(args.message_ids, isJunk, moveItem);
-    const response = await this.client.send(soapBody, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.MarkAsJunk, args.mailbox);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'MarkAsJunk');
 
