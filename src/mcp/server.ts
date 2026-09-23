@@ -20,16 +20,19 @@ import type {
 } from './utils/types.js';
 
 export function createServer(config: Config): McpServer {
+  console.error(`[Server] Creating MCP server...`);
   const server = new McpServer({
     name: 'exchange-ews-mcp',
     version: '1.0.0',
   });
 
+  console.error(`[Server] Creating SoapClient with auth: ${config.ewsAuthType}`);
   const client = new SoapClient(config);
   const resolver = new FolderResolver(client);
   const folderTools = new FolderTools(client, resolver);
   const messageTools = new MessageTools(client, resolver);
   const attachmentTools = new AttachmentTools(client);
+  console.error(`[Server] All tools initialized`);
 
   // ─── Folder Tools ───────────────────────────────────────────────────
 
