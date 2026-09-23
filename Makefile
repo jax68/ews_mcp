@@ -18,14 +18,12 @@ help:
 
 # Full rebuild without cache (most important command!)
 rebuild:
-	@echo "[1/4] Stopping containers and removing images..."
+	@echo "[1/3] Stopping containers and removing images..."
 	@docker compose down --rmi all --volumes --remove-orphans || true
-	@echo "[2/4] Cleaning Docker build cache..."
+	@echo "[2/3] Cleaning Docker build cache..."
 	@docker builder prune -a -f
-	@echo "[3/4] Building without cache..."
+	@echo "[3/3] Building without cache..."
 	@docker compose build --no-cache --pull
-	@echo "[4/4] Verifying build..."
-	@docker images | grep exchange-ews-mcp || echo "Image built"
 	@echo "Rebuild complete!"
 
 # Start containers
@@ -61,15 +59,11 @@ clean:
 	@docker builder prune -a -f
 	@echo "Clean complete!"
 
-# Development mode: rebuild + start + follow logs
+# Development mode: rebuild + start
 dev: rebuild up
 	@echo ""
-	@echo "=== Verifying build (check version below) ==="
-	@docker compose logs --tail=10 exchange-ews-mcp
-	@echo "============================================="
+	@echo "Server started. Check logs with: docker compose logs -f"
 	@echo ""
-	@echo "Following logs (Ctrl+C to stop)..."
-	@docker compose logs -f exchange-ews-mcp
 
 # Show container status
 status:
