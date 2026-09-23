@@ -89,13 +89,18 @@ export class SoapClient {
         'Content-Type': 'text/xml; charset=utf-8',
       };
       
+      console.error(`[EWS] Checking auth type: "${this.authType}" (length: ${this.authType.length})`);
+      
       // If using Basic auth with preemptive mode, add Authorization header
       if (this.authType === 'basic') {
+        console.error(`[EWS] Adding Basic auth header`);
         const base64Credentials = Buffer.from(
           `${this.username}:${this.password}`
         ).toString('base64');
         requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
         console.error(`[EWS] Basic auth header added: ${requestHeaders['Authorization'].substring(0, 20)}...`);
+      } else {
+        console.error(`[EWS] NOT adding Basic auth header (authType is not 'basic')`);
       }
       
       console.error(`[EWS] Sending POST request with headers:`, JSON.stringify(requestHeaders));
