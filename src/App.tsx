@@ -124,7 +124,7 @@ function OverviewTab() {
           <Feature icon="🔍" title="AQS Search" desc='Powerful Exchange query syntax: "from:john hasAttachments:true"' />
           <Feature icon="🏗️" title="Auto-create Paths" desc="Move/copy operations create missing folders automatically" />
           <Feature icon="🔐" title="NTLM + Basic Auth" desc="Support for both authentication methods" />
-          <Feature icon="🌐" title="Streamable HTTP" desc="Remote access via HTTP for n8n, OpenWebUI, etc." />
+          <Feature icon="🌐" title="Streamable HTTP" desc="Modern HTTP transport for n8n, OpenWebUI, etc." />
           <Feature icon="👤" title="Impersonation" desc="Access delegated mailboxes via mailbox parameter" />
           <Feature icon="⚡" title="Server-side Filtering" desc="All filtering on Exchange — no unnecessary data transfer" />
           <Feature icon="🐳" title="Docker Ready" desc="Multi-stage build, health checks, production-ready" />
@@ -169,6 +169,20 @@ function ToolsTab() {
         <h2 className="text-2xl font-bold mb-2">📎 Attachment Tools</h2>
         <p className="text-gray-400 mb-4">Handle file attachments on messages</p>
         <ToolTable tools={tools.attachment} />
+      </section>
+
+      <section>
+        <h2 className="text-2xl font-bold mb-4">🌐 Endpoints</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-gray-900 rounded border border-gray-800 p-4">
+            <code className="text-blue-400 text-sm block mb-1">/mcp</code>
+            <span className="text-gray-400 text-xs">Streamable HTTP — n8n, OpenWebUI, modern clients</span>
+          </div>
+          <div className="bg-gray-900 rounded border border-gray-800 p-4">
+            <code className="text-blue-400 text-sm block mb-1">/health</code>
+            <span className="text-gray-400 text-xs">Health check endpoint</span>
+          </div>
+        </div>
       </section>
 
       <section>
@@ -244,7 +258,7 @@ function ConfigTab() {
       </section>
 
       <section>
-        <h2 className="text-2xl font-bold mb-4">🔌 Claude Desktop Config</h2>
+        <h2 className="text-2xl font-bold mb-4">🔌 Claude Desktop Config (stdio)</h2>
         <div className="bg-gray-900 rounded-lg border border-gray-800 p-6">
           <pre className="text-sm text-gray-300 overflow-x-auto">
 {`{
@@ -256,10 +270,26 @@ function ConfigTab() {
         "-e", "EWS_USERNAME=DOMAIN\\\\user",
         "-e", "EWS_PASSWORD=secret",
         "-e", "EWS_AUTH_TYPE=ntlm",
+        "-e", "MCP_TRANSPORT=stdio",
         "exchange-ews-mcp"]
     }
   }
 }`}
+          </pre>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-2xl font-bold mb-4">🔌 n8n / OpenWebUI Config (HTTP)</h2>
+        <div className="bg-gray-900 rounded-lg border border-gray-800 p-6">
+          <pre className="text-sm text-gray-300 overflow-x-auto">
+{`MCP Endpoint URL: http://host.docker.internal:3000/mcp
+Authentication: None
+
+# docker-compose.yml
+environment:
+  - MCP_TRANSPORT=http
+  - MCP_PORT=3000`}
           </pre>
         </div>
       </section>

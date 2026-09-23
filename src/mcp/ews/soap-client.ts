@@ -36,7 +36,7 @@ export class SoapClient {
       let domain = '';
       let username = config.ewsUsername;
       if (username.includes('\\')) {
-        const parts = username.split('\\');
+        const parts = username.split('\\', 2); // Limit to 2 parts
         domain = parts[0];
         username = parts[1];
       }
@@ -50,6 +50,7 @@ export class SoapClient {
           domain,
         },
         {
+          timeout: 30000, // 30 seconds timeout
           headers: {
             'Content-Type': 'text/xml; charset=utf-8',
           },
@@ -58,21 +59,16 @@ export class SoapClient {
 
       console.error(`[SoapClient] NTLM client created`);
     } else {
-      // Basic auth — preemptive (send Authorization header immediately)
+      // Basic auth — preemptive (Authorization header added in send())
       console.error(`[SoapClient] Using Basic auth (preemptive)`);
-      const base64Credentials = Buffer.from(
-        `${config.ewsUsername}:${config.ewsPassword}`
-      ).toString('base64');
-
-      console.error(`[SoapClient] Creating Basic auth header: Basic ${base64Credentials.substring(0, 10)}...`);
 
       this.client = axios.create({
+        timeout: 30000, // 30 seconds timeout
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
-          'Authorization': `Basic ${base64Credentials}`,
         },
       });
-      console.error(`[SoapClient] Basic auth client created (preemptive)`);
+      console.error(`[SoapClient] Basic auth client created`);
     }
   }
 
@@ -89,10 +85,22 @@ export class SoapClient {
     console.error(`[EWS] SOAPAction: ${soapAction}`);
 
     try {
+      // Build headers explicitly - axios doesn't merge headers from create() with request config
+      const requestHeaders: Record<string, string> = {
+        'Content-Type': 'text/xml; charset=utf-8',
+        'SOAPAction': soapAction,
+      };
+
+      // Add Authorization for Basic auth (preemptive)
+      if (this.authType === 'basic') {
+        const base64Credentials = Buffer.from(
+          `${this.username}:${this.password}`
+        ).toString('base64');
+        requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
+      }
+
       const response = await this.client.post(this.ewsUrl, envelope, {
-        headers: {
-          'SOAPAction': soapAction,
-        },
+        headers: requestHeaders,
       });
       
       console.error(`[EWS] Response status: ${response.status}`);
