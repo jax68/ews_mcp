@@ -4,7 +4,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import express from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+
 
 async function main() {
   const config = loadConfig();
@@ -17,15 +17,64 @@ async function main() {
   } else {
     // HTTP transport — support both Streamable HTTP and legacy SSE
     const app = express();
-    app.use(express.json({ limit: '50mb' }));
+
+    // Trust proxy (for Docker networking)
+    app.set('trust proxy', true);
+
+    // Request logging middleware (before body parser)
+    app.use((req, _res, next) => {
+      console.error(`[HTTP] ${req.method} ${req.path} Content-Type: ${req.headers['content-type'] || 'none'}`);
+      next();
+    });
+
+    // JSON body parser — strip BOM and handle encoding issues
+    app.use((req, _res, next) => {
+      if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
+        const chunks: Buffer[] = [];
+        req.on('data', (chunk: Buffer) => chunks.push(chunk));
+        req.on('end', () => {
+          try {
+            let raw = Buffer.concat(chunks).toString('utf8');
+            // Strip BOM if present (PowerShell sometimes adds it)
+            if (raw.charCodeAt(0) === 0xFEFF) {
+              raw = raw.slice(1);
+            }
+            // Strip UTF-16 BOMs
+            if (raw.charCodeAt(0) === 0xFFFE || raw.charCodeAt(0) === 0xFEFF) {
+              raw = raw.slice(1);
+            }
+            (req as any).rawBody = raw;
+            if (raw.trim()) {
+              try {
+                (req as any).body = JSON.parse(raw);
+              } catch {
+                // Let express.json handle it or leave body undefined
+                (req as any).body = undefined;
+              }
+            } else {
+              (req as any).body = undefined;
+            }
+          } catch (err) {
+            console.error('[HTTP] Body read error:', err);
+          }
+          next();
+        });
+        req.on('error', (err) => {
+          console.error('[HTTP] Stream error:', err);
+          next(err);
+        });
+      } else {
+        next();
+      }
+    });
 
     // ─── Streamable HTTP transport (new protocol) ─────────────────────
     // Endpoint: /mcp
-    // Used by: Claude Desktop, modern MCP clients
+    // Used by: Claude Desktop, modern MCP clients, n8n (newer versions)
     let streamableTransport: StreamableHTTPServerTransport | null = null;
 
     app.all('/mcp', async (req, res) => {
-      console.error(`[Streamable HTTP] ${req.method} ${req.path}`);
+      console.error(`[Streamable HTTP] Handling request, body:`, JSON.stringify((req as any).body));
       try {
         if (!streamableTransport) {
           streamableTransport = new StreamableHTTPServerTransport({
@@ -35,11 +84,12 @@ async function main() {
           await mcpServer.connect(streamableTransport);
           console.error('[Streamable HTTP] Transport initialized');
         }
-        await streamableTransport.handleRequest(req, res, req.body);
-      } catch (err) {
-        console.error('[Streamable HTTP] Error:', err);
+        await streamableTransport.handleRequest(req, res, (req as any).body);
+      } catch (err: any) {
+        console.error('[Streamable HTTP] Error:', err.message);
+        console.error('[Streamable HTTP] Stack:', err.stack);
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Internal server error' });
+          res.status(500).json({ error: 'Internal server error', details: err.message });
         }
       }
     });
@@ -95,11 +145,11 @@ async function main() {
       }
 
       try {
-        await transport.handlePostMessage(req, res, req.body);
-      } catch (err) {
-        console.error('[SSE] Error handling message:', err);
+        await transport.handlePostMessage(req, res, (req as any).body);
+      } catch (err: any) {
+        console.error('[SSE] Error handling message:', err.message);
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Internal server error' });
+          res.status(500).json({ error: 'Internal server error', details: err.message });
         }
       }
     });
@@ -127,6 +177,15 @@ async function main() {
           sse: '/sse (legacy protocol)',
         },
       });
+    });
+
+    // ─── Error handling middleware (must be last) ─────────────────────
+    app.use((err: any, _req: any, res: any, _next: any) => {
+      console.error('[HTTP] Unhandled error:', err.message);
+      console.error('[HTTP] Stack:', err.stack);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Internal server error', details: err.message });
+      }
     });
 
     app.listen(config.mcpPort, '0.0.0.0', () => {
