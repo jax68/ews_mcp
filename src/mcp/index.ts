@@ -9,6 +9,16 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 async function main() {
   const config = loadConfig();
 
+  // Log configuration (except password)
+  console.error('=== Exchange EWS MCP Configuration ===');
+  console.error(`EWS URL:        ${config.ewsUrl}`);
+  console.error(`EWS Username:   ${config.ewsUsername}`);
+  console.error(`EWS Password:   ${'*'.repeat(config.ewsPassword.length)}`);
+  console.error(`EWS Auth Type:  ${config.ewsAuthType}`);
+  console.error(`MCP Transport:  ${config.mcpTransport}`);
+  console.error(`MCP Port:       ${config.mcpPort}`);
+  console.error('======================================');
+
   if (config.mcpTransport === 'stdio') {
     const mcpServer = createServer(config);
     const transport = new StdioServerTransport();
