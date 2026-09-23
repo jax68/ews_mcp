@@ -64,6 +64,8 @@ export class SoapClient {
         `${config.ewsUsername}:${config.ewsPassword}`
       ).toString('base64');
 
+      console.error(`[SoapClient] Creating Basic auth header: Basic ${base64Credentials.substring(0, 10)}...`);
+
       this.client = axios.create({
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
@@ -84,25 +86,10 @@ export class SoapClient {
     console.error(`[EWS] Auth type: ${this.authType}`);
 
     try {
-      // For Basic auth, ensure Authorization header is present
-      const requestHeaders: any = {
-        'Content-Type': 'text/xml; charset=utf-8',
-      };
+      console.error(`[EWS] Sending POST request`);
       
-      // If using Basic auth with preemptive mode, add Authorization header
-      if (this.authType === 'basic') {
-        const base64Credentials = Buffer.from(
-          `${this.username}:${this.password}`
-        ).toString('base64');
-        requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
-        console.error(`[EWS] Basic auth header added: ${requestHeaders['Authorization'].substring(0, 20)}...`);
-      }
-      
-      console.error(`[EWS] Sending POST request with headers:`, JSON.stringify(requestHeaders));
-      
-      const response = await this.client.post(this.ewsUrl, envelope, {
-        headers: requestHeaders,
-      });
+      // Headers are already set in constructor (including Authorization for Basic auth)
+      const response = await this.client.post(this.ewsUrl, envelope);
       
       console.error(`[EWS] Response status: ${response.status}`);
       return response.data;
