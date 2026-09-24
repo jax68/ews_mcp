@@ -94,8 +94,27 @@ async function main() {
           return;
         }
 
-        // POST request → Streamable HTTP
+        // POST request → route to SSE or Streamable HTTP based on sessionId
         if (req.method === 'POST') {
+          const sessionId = url.searchParams.get('sessionId');
+
+          // If sessionId present → route to SSE transport
+          if (sessionId && sseTransports.has(sessionId)) {
+            const sseTransport = sseTransports.get(sessionId)!;
+            console.log(`[MCP] Routing POST to SSE session ${sessionId}`);
+            try {
+              await sseTransport.handlePostMessage(req, res);
+            } catch (err: any) {
+              console.error(`[MCP] SSE POST error:`, err.message);
+              if (!res.headersSent) {
+                res.writeHead(500, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Internal server error' }));
+              }
+            }
+            return;
+          }
+
+          // Otherwise → Streamable HTTP
           try {
             if (!streamableTransport) {
               console.log('[MCP] Creating Streamable HTTP transport...');
