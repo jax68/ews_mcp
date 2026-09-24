@@ -123,19 +123,26 @@ async function main() {
                 const bodyStr = Buffer.concat(chunks).toString('utf8');
                 console.log(`[MCP] SSE POST raw body length: ${bodyStr.length}`);
                 
-                let parsedBody: any = undefined;
-                if (bodyStr.trim()) {
-                  try {
-                    parsedBody = JSON.parse(bodyStr);
-                    console.log(`[MCP] SSE POST parsed body:`, JSON.stringify(parsedBody).substring(0, 200));
-                  } catch (parseErr: any) {
-                    console.error(`[MCP] SSE POST JSON parse error:`, parseErr.message);
-                    if (!res.headersSent) {
-                      res.writeHead(400, { 'Content-Type': 'application/json' });
-                      res.end(JSON.stringify({ error: 'Invalid JSON' }));
-                    }
-                    return;
+                if (!bodyStr.trim()) {
+                  console.error(`[MCP] SSE POST empty body`);
+                  if (!res.headersSent) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'Empty request body' }));
                   }
+                  return;
+                }
+                
+                let parsedBody: any;
+                try {
+                  parsedBody = JSON.parse(bodyStr);
+                  console.log(`[MCP] SSE POST parsed body:`, JSON.stringify(parsedBody).substring(0, 200));
+                } catch (parseErr: any) {
+                  console.error(`[MCP] SSE POST JSON parse error:`, parseErr.message);
+                  if (!res.headersSent) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'Invalid JSON' }));
+                  }
+                  return;
                 }
                 
                 await sseTransport.handlePostMessage(req, res, parsedBody);
