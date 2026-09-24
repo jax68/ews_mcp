@@ -66,13 +66,17 @@ async function main() {
 
         // GET request → SSE fallback (for n8n and old clients)
         if (req.method === 'GET') {
+          console.log(`[MCP] GET request - creating SSE transport`);
           try {
             const sseTransport = new SSEServerTransport('/mcp', res);
             const sessionId = sseTransport.sessionId;
             sseTransports.set(sessionId, sseTransport);
+            console.log(`[MCP] SSE transport created, sessionId: ${sessionId}`);
 
             const mcpServer = createServer(config);
+            console.log(`[MCP] MCP server created, connecting to SSE transport...`);
             await mcpServer.connect(sseTransport);
+            console.log(`[MCP] MCP server connected to SSE transport`);
 
             console.log(`[MCP] SSE session ${sessionId} connected`);
 
@@ -86,9 +90,10 @@ async function main() {
             };
           } catch (err: any) {
             console.error('[MCP] SSE Error:', err.message);
+            console.error('[MCP] SSE Error stack:', err.stack);
             if (!res.headersSent) {
               res.writeHead(500, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Internal server error' }));
+              res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
             }
           }
           return;
@@ -105,28 +110,55 @@ async function main() {
             
             // Read body manually and pass to handlePostMessage
             const chunks: Buffer[] = [];
-            req.on('data', (chunk: Buffer) => chunks.push(chunk));
+            let bodyReadError = false;
+            
+            req.on('data', (chunk: Buffer) => {
+              chunks.push(chunk);
+            });
+            
             req.on('end', async () => {
+              if (bodyReadError) return;
+              
               try {
                 const bodyStr = Buffer.concat(chunks).toString('utf8');
-                const parsedBody = bodyStr ? JSON.parse(bodyStr) : undefined;
-                console.log(`[MCP] SSE POST body:`, JSON.stringify(parsedBody));
+                console.log(`[MCP] SSE POST raw body length: ${bodyStr.length}`);
+                
+                let parsedBody: any = undefined;
+                if (bodyStr.trim()) {
+                  try {
+                    parsedBody = JSON.parse(bodyStr);
+                    console.log(`[MCP] SSE POST parsed body:`, JSON.stringify(parsedBody).substring(0, 200));
+                  } catch (parseErr: any) {
+                    console.error(`[MCP] SSE POST JSON parse error:`, parseErr.message);
+                    if (!res.headersSent) {
+                      res.writeHead(400, { 'Content-Type': 'application/json' });
+                      res.end(JSON.stringify({ error: 'Invalid JSON' }));
+                    }
+                    return;
+                  }
+                }
+                
                 await sseTransport.handlePostMessage(req, res, parsedBody);
+                console.log(`[MCP] SSE POST handled successfully`);
               } catch (err: any) {
                 console.error(`[MCP] SSE POST error:`, err.message);
+                console.error(`[MCP] SSE POST stack:`, err.stack);
                 if (!res.headersSent) {
                   res.writeHead(500, { 'Content-Type': 'application/json' });
-                  res.end(JSON.stringify({ error: 'Internal server error' }));
+                  res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
                 }
               }
             });
+            
             req.on('error', (err) => {
+              bodyReadError = true;
               console.error(`[MCP] SSE POST stream error:`, err.message);
               if (!res.headersSent) {
                 res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: 'Internal server error' }));
+                res.end(JSON.stringify({ error: 'Stream error', details: err.message }));
               }
             });
+            
             return;
           }
 
