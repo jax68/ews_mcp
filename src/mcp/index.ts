@@ -2,6 +2,7 @@ import { loadConfig } from './config.js';
 import { createServer } from './server.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import http from 'http';
 import { VERSION } from './version.js';
 
@@ -26,8 +27,9 @@ async function main() {
     await mcpServer.connect(transport);
     console.error('Exchange EWS MCP server running on stdio');
   } else {
-    // HTTP transport with Streamable HTTP support using native http server
+    // HTTP transport with Streamable HTTP + SSE fallback
     let streamableTransport: StreamableHTTPServerTransport | null = null;
+    const sseTransports = new Map<string, SSEServerTransport>();
 
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
@@ -58,29 +60,67 @@ async function main() {
         return;
       }
 
-      // Streamable HTTP MCP endpoint
+      // MCP endpoint - GET for SSE fallback, POST for Streamable HTTP
       if (url.pathname === '/mcp') {
-        console.log(`[Streamable HTTP] ${req.method} /mcp`);
+        console.log(`[MCP] ${req.method} /mcp`);
 
-        try {
-          if (!streamableTransport) {
-            console.log('[Streamable HTTP] Creating new transport...');
-            streamableTransport = new StreamableHTTPServerTransport({
-              sessionIdGenerator: undefined, // stateless mode
-            });
+        // GET request → SSE fallback (for n8n and old clients)
+        if (req.method === 'GET') {
+          try {
+            const sseTransport = new SSEServerTransport('/mcp', res);
+            const sessionId = sseTransport.sessionId;
+            sseTransports.set(sessionId, sseTransport);
+
             const mcpServer = createServer(config);
-            await mcpServer.connect(streamableTransport);
-            console.log('[Streamable HTTP] Transport initialized');
-          }
+            await mcpServer.connect(sseTransport);
 
-          await streamableTransport.handleRequest(req, res);
-        } catch (err: any) {
-          console.error('[Streamable HTTP] Error:', err.message);
-          if (!res.headersSent) {
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Internal server error' }));
+            console.log(`[MCP] SSE session ${sessionId} connected`);
+
+            sseTransport.onclose = () => {
+              console.log(`[MCP] SSE session ${sessionId} closed`);
+              sseTransports.delete(sessionId);
+            };
+
+            sseTransport.onerror = (err) => {
+              console.error(`[MCP] SSE session ${sessionId} error:`, err.message);
+            };
+          } catch (err: any) {
+            console.error('[MCP] SSE Error:', err.message);
+            if (!res.headersSent) {
+              res.writeHead(500, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Internal server error' }));
+            }
           }
+          return;
         }
+
+        // POST request → Streamable HTTP
+        if (req.method === 'POST') {
+          try {
+            if (!streamableTransport) {
+              console.log('[MCP] Creating Streamable HTTP transport...');
+              streamableTransport = new StreamableHTTPServerTransport({
+                sessionIdGenerator: undefined,
+              });
+              const mcpServer = createServer(config);
+              await mcpServer.connect(streamableTransport);
+              console.log('[MCP] Streamable HTTP transport initialized');
+            }
+
+            await streamableTransport.handleRequest(req, res);
+          } catch (err: any) {
+            console.error('[MCP] Streamable HTTP Error:', err.message);
+            if (!res.headersSent) {
+              res.writeHead(500, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Internal server error' }));
+            }
+          }
+          return;
+        }
+
+        // Other methods → 405
+        res.writeHead(405, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Method not allowed' }));
         return;
       }
 
