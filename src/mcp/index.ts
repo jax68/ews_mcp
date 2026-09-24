@@ -102,15 +102,31 @@ async function main() {
           if (sessionId && sseTransports.has(sessionId)) {
             const sseTransport = sseTransports.get(sessionId)!;
             console.log(`[MCP] Routing POST to SSE session ${sessionId}`);
-            try {
-              await sseTransport.handlePostMessage(req, res);
-            } catch (err: any) {
-              console.error(`[MCP] SSE POST error:`, err.message);
+            
+            // Read body manually and pass to handlePostMessage
+            const chunks: Buffer[] = [];
+            req.on('data', (chunk: Buffer) => chunks.push(chunk));
+            req.on('end', async () => {
+              try {
+                const bodyStr = Buffer.concat(chunks).toString('utf8');
+                const parsedBody = bodyStr ? JSON.parse(bodyStr) : undefined;
+                console.log(`[MCP] SSE POST body:`, JSON.stringify(parsedBody));
+                await sseTransport.handlePostMessage(req, res, parsedBody);
+              } catch (err: any) {
+                console.error(`[MCP] SSE POST error:`, err.message);
+                if (!res.headersSent) {
+                  res.writeHead(500, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({ error: 'Internal server error' }));
+                }
+              }
+            });
+            req.on('error', (err) => {
+              console.error(`[MCP] SSE POST stream error:`, err.message);
               if (!res.headersSent) {
                 res.writeHead(500, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ error: 'Internal server error' }));
               }
-            }
+            });
             return;
           }
 
