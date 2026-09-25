@@ -88,7 +88,7 @@ export class SoapClient {
       // Build headers explicitly - axios doesn't merge headers from create() with request config
       const requestHeaders: Record<string, string> = {
         'Content-Type': 'text/xml; charset=utf-8',
-        'SOAPAction': soapAction,
+        'SOAPAction': `"${soapAction}"`,  // SOAPAction MUST be in quotes!
       };
 
       // Add Authorization for Basic auth (preemptive)
