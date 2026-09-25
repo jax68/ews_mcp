@@ -16,15 +16,15 @@ help:
 	@echo "  make status       - Show container status"
 	@echo ""
 
-# Full rebuild without cache (most important command!)
+# Simple rebuild - stop, build, start
 rebuild:
-	@echo "[1/3] Stopping containers and removing images..."
-	@docker compose down --rmi all --volumes --remove-orphans || true
-	@echo "[2/3] Cleaning Docker build cache..."
-	@docker builder prune -a -f
-	@echo "[3/3] Building without cache..."
-	@docker compose build --no-cache --pull
-	@echo "Rebuild complete!"
+	@echo "[1/3] Stopping containers..."
+	@docker compose down
+	@echo "[2/3] Building..."
+	@docker compose build
+	@echo "[3/3] Starting..."
+	@docker compose up -d
+	@echo "Done!"
 
 # Start containers
 up:
@@ -59,8 +59,8 @@ clean:
 	@docker builder prune -a -f
 	@echo "Clean complete!"
 
-# Development mode: rebuild + start
-dev: rebuild up
+# Development mode: stop, build, start
+dev: rebuild
 	@echo ""
 	@echo "Server started. Check logs with: docker compose logs -f"
 	@echo ""
