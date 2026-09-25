@@ -67,6 +67,7 @@ export class SoapClient {
       const response = await this.client.post(this.ewsUrl, envelope, config);
       
       console.error(`[EWS] Response status: ${response.status}`);
+      console.error(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
       return response.data;
     } catch (error: any) {
       console.error(`[EWS] Error:`, {

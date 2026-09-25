@@ -35,19 +35,52 @@ const parser = new XMLParser({
  * Parse SOAP XML response.
  */
 export function parseSoapResponse(xml: string): any {
-  return parser.parse(xml);
+  const parsed = parser.parse(xml);
+  console.error(`[Parser] Parsed structure keys:`, Object.keys(parsed));
+  console.error(`[Parser] Envelope keys:`, parsed?.['soap:Envelope'] ? Object.keys(parsed['soap:Envelope']) : 'no soap:Envelope');
+  console.error(`[Parser] Trying alternative keys...`);
+  
+  // Try different possible key formats
+  const envelope = parsed?.['soap:Envelope'] || parsed?.['SOAP:Envelope'] || parsed?.['Envelope'];
+  if (envelope) {
+    console.error(`[Parser] Found envelope, keys:`, Object.keys(envelope));
+    const body = envelope?.['soap:Body'] || envelope?.['SOAP:Body'] || envelope?.['Body'];
+    if (body) {
+      console.error(`[Parser] Found body, keys:`, Object.keys(body));
+    } else {
+      console.error(`[Parser] No body found in envelope`);
+    }
+  } else {
+    console.error(`[Parser] No envelope found`);
+  }
+  
+  return parsed;
 }
 
 /**
  * Extract the response message from a SOAP envelope.
  */
 export function extractResponseMessage(parsed: any, operationName: string): any {
-  const body = parsed?.['soap:Envelope']?.['soap:Body'];
-  if (!body) throw new Error('Invalid SOAP response: no Body');
+  // Try different possible key formats for envelope and body
+  const envelope = parsed?.['soap:Envelope'] || parsed?.['SOAP:Envelope'] || parsed?.['Envelope'];
+  if (!envelope) {
+    console.error(`[Parser] Available top-level keys:`, Object.keys(parsed || {}));
+    throw new Error('Invalid SOAP response: no Envelope');
+  }
 
+  const body = envelope?.['soap:Body'] || envelope?.['SOAP:Body'] || envelope?.['Body'];
+  if (!body) {
+    console.error(`[Parser] Available envelope keys:`, Object.keys(envelope));
+    throw new Error('Invalid SOAP response: no Body');
+  }
+
+  // Try different possible key formats for response
   const responseKey = `m:${operationName}Response`;
-  const response = body[responseKey];
-  if (!response) throw new Error(`Invalid SOAP response: no ${responseKey}`);
+  const response = body[responseKey] || body[`M:${operationName}Response`] || body[`${operationName}Response`];
+  if (!response) {
+    console.error(`[Parser] Available body keys:`, Object.keys(body));
+    throw new Error(`Invalid SOAP response: no ${responseKey}`);
+  }
 
   const responseMessages = response['m:ResponseMessages'];
   if (!responseMessages) throw new Error('No ResponseMessages in response');
