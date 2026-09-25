@@ -38,8 +38,8 @@ export class SoapClient {
       console.error(`[SoapClient] Please use Basic auth instead`);
       throw new Error('NTLM auth not implemented. Please use Basic auth (EWS_AUTH_TYPE=basic)');
     } else {
-      // Basic auth — use axios with auth config (like working script)
-      console.error(`[SoapClient] Using Basic auth with axios`);
+      // Basic auth — use axios with preemptive Authorization header
+      console.error(`[SoapClient] Using Basic auth with preemptive Authorization`);
       
       this.client = axios.create({
         timeout: 30000,
@@ -72,20 +72,16 @@ export class SoapClient {
     };
 
     if (this.authType === 'basic') {
-      // Escape backslash in username for Basic auth (like working script)
-      const escapedUsername = this.username.replace(/\\/g, '\\\\');
-      console.error(`[EWS] Username (escaped): ${escapedUsername}`);
-      console.error(`[EWS] Using axios with auth config`);
+      // Username from .env is already correct (single backslash)
+      console.error(`[EWS] Username: ${this.username}`);
+      console.error(`[EWS] Using axios with preemptive auth`);
 
       try {
         const response = await this.client!.post(this.ewsUrl, envelope, {
-          auth: {
-            username: escapedUsername,
-            password: this.password,
-          },
           headers: {
             'Content-Type': 'text/xml; charset=utf-8',
             'SOAPAction': `"${soapAction}"`,
+            'Authorization': `Basic ${Buffer.from(`${this.username}:${this.password}`).toString('base64')}`,
           },
         });
 
