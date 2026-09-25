@@ -59,8 +59,16 @@ clean:
 	@docker builder prune -a -f
 	@echo "Clean complete!"
 
-# Development mode: stop, build, start
-dev: rebuild
+# Development mode: pull, stop, build, start
+dev:
+	@echo "[1/4] Pulling latest changes..."
+	@git pull
+	@echo "[2/4] Stopping containers..."
+	@docker compose down
+	@echo "[3/4] Building..."
+	@docker compose build
+	@echo "[4/4] Starting..."
+	@docker compose up -d
 	@echo ""
 	@echo "Server started. Check logs with: docker compose logs -f"
 	@echo ""
