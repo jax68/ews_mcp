@@ -41,13 +41,19 @@ export class SoapClient {
         rejectUnauthorized: false,
       });
       
-      this.client = NtlmClient({
-        username: username,
-        password: config.ewsPassword,
-        domain: domain,
-      }, {
-        httpsAgent,
-      });
+      // Create NTLM client with full config
+      this.client = NtlmClient(
+        {
+          username: username,
+          password: config.ewsPassword,
+          domain: domain,
+          workstation: '',
+        },
+        {
+          httpsAgent,
+          timeout: 30000,
+        }
+      );
       
       console.error(`[SoapClient] NTLM client created (domain: ${domain}, username: ${username})`);
     } else {
@@ -57,6 +63,7 @@ export class SoapClient {
         httpsAgent: new https.Agent({
           rejectUnauthorized: false,
         }),
+        timeout: 30000,
       });
       console.error(`[SoapClient] Basic auth client created`);
     }
