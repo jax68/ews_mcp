@@ -38,9 +38,17 @@ export class SoapClient {
       console.error(`[SoapClient] Please use Basic auth instead`);
       throw new Error('NTLM auth not implemented. Please use Basic auth (EWS_AUTH_TYPE=basic)');
     } else {
-      // Basic auth — use fetch instead of axios for simplicity
-      console.error(`[SoapClient] Using Basic auth with fetch (preemptive)`);
-      console.error(`[SoapClient] Basic auth client created (using fetch)`);
+      // Basic auth — use axios with auth config (like working script)
+      console.error(`[SoapClient] Using Basic auth with axios`);
+      
+      this.client = axios.create({
+        timeout: 30000,
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false,
+        }),
+      });
+      
+      console.error(`[SoapClient] Basic auth client created`);
     }
   }
 
@@ -64,34 +72,45 @@ export class SoapClient {
     };
 
     if (this.authType === 'basic') {
-      // Use fetch for Basic auth (simpler, more reliable than axios)
-      const base64Credentials = Buffer.from(
-        `${this.username}:${this.password}`
-      ).toString('base64');
-      requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
-
-      console.error(`[EWS] Using fetch with Basic auth`);
-      console.error(`[EWS] Username: ${this.username}`);
-      console.error(`[EWS] All request headers:`, JSON.stringify(requestHeaders, null, 2));
+      // Escape backslash in username for Basic auth (like working script)
+      const escapedUsername = this.username.replace(/\\/g, '\\\\');
+      console.error(`[EWS] Username (escaped): ${escapedUsername}`);
+      console.error(`[EWS] Using axios with auth config`);
 
       try {
-        const response = await fetch(this.ewsUrl, {
-          method: 'POST',
-          headers: requestHeaders,
-          body: envelope,
+        const response = await this.client!.post(this.ewsUrl, envelope, {
+          auth: {
+            username: escapedUsername,
+            password: this.password,
+          },
+          headers: {
+            'Content-Type': 'text/xml; charset=utf-8',
+            'SOAPAction': `"${soapAction}"`,
+          },
         });
 
         console.error(`[EWS] Response status: ${response.status}`);
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`EWS SOAP error (${response.status}): ${errorText.substring(0, 500)}`);
-        }
-
-        return await response.text();
+        return response.data;
       } catch (error: any) {
-        console.error(`[EWS] Fetch error:`, error.message);
-        throw error;
+        console.error(`[EWS] Error details:`, {
+          message: error.message,
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+          headers: error.response?.headers,
+          data: typeof error.response?.data === 'string' 
+            ? error.response.data.substring(0, 300)
+            : JSON.stringify(error.response?.data)?.substring(0, 300),
+        });
+
+        if (error.response) {
+          const body = typeof error.response.data === 'string'
+            ? error.response.data.substring(0, 500)
+            : JSON.stringify(error.response.data)?.substring(0, 500);
+          throw new Error(
+            `EWS SOAP error (${error.response.status}): ${body || error.message}`
+          );
+        }
+        throw new Error(`EWS connection error: ${error.message}`);
       }
     } else {
       // Use axios for NTLM (if implemented)
