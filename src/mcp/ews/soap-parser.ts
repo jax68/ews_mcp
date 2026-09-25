@@ -35,63 +35,61 @@ const parser = new XMLParser({
  * Parse SOAP XML response.
  */
 export function parseSoapResponse(xml: string): any {
-  const parsed = parser.parse(xml);
-  console.error(`[Parser] Parsed structure keys:`, Object.keys(parsed));
-  console.error(`[Parser] Envelope keys:`, parsed?.['soap:Envelope'] ? Object.keys(parsed['soap:Envelope']) : 'no soap:Envelope');
-  console.error(`[Parser] Trying alternative keys...`);
-  
-  // Try different possible key formats
-  const envelope = parsed?.['soap:Envelope'] || parsed?.['SOAP:Envelope'] || parsed?.['Envelope'];
-  if (envelope) {
-    console.error(`[Parser] Found envelope, keys:`, Object.keys(envelope));
-    const body = envelope?.['soap:Body'] || envelope?.['SOAP:Body'] || envelope?.['Body'];
-    if (body) {
-      console.error(`[Parser] Found body, keys:`, Object.keys(body));
-    } else {
-      console.error(`[Parser] No body found in envelope`);
-    }
-  } else {
-    console.error(`[Parser] No envelope found`);
-  }
-  
-  return parsed;
+  return parser.parse(xml);
 }
 
 /**
  * Extract the response message from a SOAP envelope.
  */
 export function extractResponseMessage(parsed: any, operationName: string): any {
-  // Try different possible key formats for envelope and body
-  const envelope = parsed?.['soap:Envelope'] || parsed?.['SOAP:Envelope'] || parsed?.['Envelope'];
+  console.error(`[Parser] extractResponseMessage called with operationName: ${operationName}`);
+  console.error(`[Parser] Top-level keys:`, Object.keys(parsed || {}));
+  
+  // Exchange uses s: prefix
+  const envelope = parsed?.['s:Envelope'];
   if (!envelope) {
     console.error(`[Parser] Available top-level keys:`, Object.keys(parsed || {}));
-    throw new Error('Invalid SOAP response: no Envelope');
+    throw new Error('Invalid SOAP response: no s:Envelope');
   }
 
-  const body = envelope?.['soap:Body'] || envelope?.['SOAP:Body'] || envelope?.['Body'];
+  const body = envelope?.['s:Body'];
   if (!body) {
     console.error(`[Parser] Available envelope keys:`, Object.keys(envelope));
-    throw new Error('Invalid SOAP response: no Body');
+    throw new Error('Invalid SOAP response: no s:Body');
   }
 
-  // Try different possible key formats for response
+  // Response uses m: prefix
   const responseKey = `m:${operationName}Response`;
-  const response = body[responseKey] || body[`M:${operationName}Response`] || body[`${operationName}Response`];
+  const response = body[responseKey];
   if (!response) {
     console.error(`[Parser] Available body keys:`, Object.keys(body));
     throw new Error(`Invalid SOAP response: no ${responseKey}`);
   }
 
+  console.error(`[Parser] Found ${responseKey}`);
+
   const responseMessages = response['m:ResponseMessages'];
-  if (!responseMessages) throw new Error('No ResponseMessages in response');
+  if (!responseMessages) {
+    console.error(`[Parser] Available response keys:`, Object.keys(response));
+    throw new Error('No ResponseMessages in response');
+  }
+
+  console.error(`[Parser] Found m:ResponseMessages, keys:`, Object.keys(responseMessages));
 
   // Find the first response message
   const messageKey = Object.keys(responseMessages).find(k => k.endsWith('ResponseMessage'));
-  if (!messageKey) throw new Error('No ResponseMessage found');
+  if (!messageKey) {
+    console.error(`[Parser] No key ending with ResponseMessage found`);
+    throw new Error('No ResponseMessage found');
+  }
+
+  console.error(`[Parser] Found message key: ${messageKey}`);
 
   const message = responseMessages[messageKey];
   const msgArray = Array.isArray(message) ? message : [message];
   const firstMsg = msgArray[0];
+
+  console.error(`[Parser] firstMsg keys:`, Object.keys(firstMsg || {}));
 
   if (firstMsg?.['@_ResponseClass'] === 'Error') {
     const errorMsg = firstMsg['m:MessageText'] || 'Unknown EWS error';
@@ -280,13 +278,28 @@ function parseAttachments(attachments: any): AttachmentMeta[] {
  * Parse folders from FindFolder response.
  */
 export function parseFolders(responseMessage: any, parentPath: string = ''): FolderInfo[] {
+  console.error(`[Parser] parseFolders called`);
+  console.error(`[Parser] responseMessage keys:`, Object.keys(responseMessage || {}));
+  
   const rootFolder = responseMessage['m:RootFolder'];
-  if (!rootFolder) return [];
+  if (!rootFolder) {
+    console.error(`[Parser] No m:RootFolder found in responseMessage`);
+    return [];
+  }
+
+  console.error(`[Parser] Found m:RootFolder, keys:`, Object.keys(rootFolder));
 
   const folders = rootFolder['t:Folders']?.['t:Folder'];
-  if (!folders) return [];
+  if (!folders) {
+    console.error(`[Parser] No t:Folders found in rootFolder`);
+    return [];
+  }
+
+  console.error(`[Parser] Found t:Folders`);
 
   const arr = Array.isArray(folders) ? folders : [folders];
+  console.error(`[Parser] Found ${arr.length} folder(s)`);
+  
   return arr.map(f => {
     const name = f['t:DisplayName'] || '';
     const path = parentPath ? `${parentPath}/${name}` : name;
