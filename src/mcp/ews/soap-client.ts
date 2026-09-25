@@ -101,7 +101,13 @@ export class SoapClient {
           `${this.username}:${this.password}`
         ).toString('base64');
         requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
+        
+        console.error(`[EWS] Username: ${this.username}`);
+        console.error(`[EWS] Base64 credentials: ${base64Credentials}`);
+        console.error(`[EWS] Authorization header: ${requestHeaders['Authorization']}`);
       }
+
+      console.error(`[EWS] All request headers:`, JSON.stringify(requestHeaders, null, 2));
 
       const response = await this.client.post(this.ewsUrl, envelope, {
         headers: requestHeaders,
