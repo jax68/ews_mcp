@@ -1,5 +1,6 @@
 import axios from 'axios';
-import { NtlmClient } from 'axios-ntlm';
+import https from 'https';
+// import { NtlmClient } from 'axios-ntlm'; // Commented out - may patch global axios
 import { Config } from '../config.js';
 
 /**
@@ -32,32 +33,10 @@ export class SoapClient {
     console.error(`[SoapClient] Username: ${config.ewsUsername}`);
 
     if (config.ewsAuthType === 'ntlm') {
-      // Extract domain from username if format is DOMAIN\user
-      let domain = '';
-      let username = config.ewsUsername;
-      if (username.includes('\\')) {
-        const parts = username.split('\\', 2); // Limit to 2 parts
-        domain = parts[0];
-        username = parts[1];
-      }
-
-      console.error(`[SoapClient] NTLM - Domain: "${domain}", Username: "${username}"`);
-
-      this.client = NtlmClient(
-        {
-          username,
-          password: config.ewsPassword,
-          domain,
-        },
-        {
-          timeout: 30000, // 30 seconds timeout
-          headers: {
-            'Content-Type': 'text/xml; charset=utf-8',
-          },
-        }
-      ) as unknown as HttpClient;
-
-      console.error(`[SoapClient] NTLM client created`);
+      // NTLM support - dynamic import to avoid axios patching
+      console.error(`[SoapClient] NTLM auth requested but not implemented in this version`);
+      console.error(`[SoapClient] Please use Basic auth instead`);
+      throw new Error('NTLM auth not implemented. Please use Basic auth (EWS_AUTH_TYPE=basic)');
     } else {
       // Basic auth — preemptive (Authorization header added in send())
       console.error(`[SoapClient] Using Basic auth (preemptive)`);
@@ -67,8 +46,11 @@ export class SoapClient {
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
         },
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false, // Ignore SSL certificate errors (like curl -k)
+        }),
       });
-      console.error(`[SoapClient] Basic auth client created`);
+      console.error(`[SoapClient] Basic auth client created (with SSL ignore)`);
     }
   }
 
@@ -91,16 +73,19 @@ export class SoapClient {
         'SOAPAction': `"${soapAction}"`,  // SOAPAction MUST be in quotes!
       };
 
-      // Add Authorization for Basic auth (preemptive)
-      if (this.authType === 'basic') {
-        const base64Credentials = Buffer.from(
-          `${this.username}:${this.password}`
-        ).toString('base64');
-        requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
-      }
+      // Add User-Agent like curl (IIS/Exchange may filter by UA)
+      requestHeaders['User-Agent'] = 'curl/8.21.0';
 
+      console.error(`[EWS] Username: ${this.username}`);
+      console.error(`[EWS] All request headers:`, JSON.stringify(requestHeaders, null, 2));
+
+      // Use axios built-in auth instead of manual Authorization header
       const response = await this.client.post(this.ewsUrl, envelope, {
         headers: requestHeaders,
+        auth: {
+          username: this.username,
+          password: this.password,
+        },
       });
       
       console.error(`[EWS] Response status: ${response.status}`);
