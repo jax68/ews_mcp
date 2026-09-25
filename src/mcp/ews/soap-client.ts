@@ -1,5 +1,6 @@
 import axios from 'axios';
 import https from 'https';
+import { NtlmClient } from 'axios-ntlm';
 import { Config } from '../config.js';
 
 /**
@@ -23,14 +24,42 @@ export class SoapClient {
     console.error(`[SoapClient] EWS URL: ${config.ewsUrl}`);
     console.error(`[SoapClient] Username: ${config.ewsUsername}`);
 
-    // Create axios client with HTTPS agent (ignore SSL errors like curl -k)
-    this.client = axios.create({
-      httpsAgent: new https.Agent({
+    // Create client based on auth type
+    if (config.ewsAuthType === 'ntlm') {
+      console.error(`[SoapClient] Creating NTLM client`);
+      
+      // Parse username for domain (format: DOMAIN\username or just username)
+      let domain = '';
+      let username = config.ewsUsername;
+      if (username.includes('\\')) {
+        const parts = username.split('\\');
+        domain = parts[0];
+        username = parts[1];
+      }
+      
+      const httpsAgent = new https.Agent({
         rejectUnauthorized: false,
-      }),
-    });
-
-    console.error(`[SoapClient] Client created`);
+      });
+      
+      this.client = NtlmClient({
+        username: username,
+        password: config.ewsPassword,
+        domain: domain,
+      }, {
+        httpsAgent,
+      });
+      
+      console.error(`[SoapClient] NTLM client created (domain: ${domain}, username: ${username})`);
+    } else {
+      // Basic auth - use axios with HTTPS agent (ignore SSL errors like curl -k)
+      console.error(`[SoapClient] Creating Basic auth client`);
+      this.client = axios.create({
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false,
+        }),
+      });
+      console.error(`[SoapClient] Basic auth client created`);
+    }
   }
 
   /**
