@@ -41,6 +41,7 @@ export class SoapClient {
 
     console.error(`[EWS] Sending request to ${this.ewsUrl}`);
     console.error(`[EWS] SOAPAction: ${soapAction}`);
+    console.error(`[EWS] Full envelope:\n${envelope}`);
 
     // Build request config (like working script)
     const config: any = {
@@ -67,6 +68,7 @@ export class SoapClient {
       const response = await this.client.post(this.ewsUrl, envelope, config);
       
       console.error(`[EWS] Response status: ${response.status}`);
+      console.error(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
       return response.data;
     } catch (error: any) {
       console.error(`[EWS] Error:`, {
