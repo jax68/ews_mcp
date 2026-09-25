@@ -62,13 +62,14 @@ export function parseSoapResponse(xml: string): any {
  */
 export function extractResponseMessage(parsed: any, operationName: string): any {
   // Try different possible key formats for envelope and body
-  const envelope = parsed?.['soap:Envelope'] || parsed?.['SOAP:Envelope'] || parsed?.['Envelope'];
+  // Exchange uses s: prefix, not soap:
+  const envelope = parsed?.['s:Envelope'] || parsed?.['soap:Envelope'] || parsed?.['SOAP:Envelope'] || parsed?.['Envelope'];
   if (!envelope) {
     console.error(`[Parser] Available top-level keys:`, Object.keys(parsed || {}));
     throw new Error('Invalid SOAP response: no Envelope');
   }
 
-  const body = envelope?.['soap:Body'] || envelope?.['SOAP:Body'] || envelope?.['Body'];
+  const body = envelope?.['s:Body'] || envelope?.['soap:Body'] || envelope?.['SOAP:Body'] || envelope?.['Body'];
   if (!body) {
     console.error(`[Parser] Available envelope keys:`, Object.keys(envelope));
     throw new Error('Invalid SOAP response: no Body');
