@@ -16,7 +16,7 @@ interface HttpClient {
  * Supports Basic and NTLM authentication.
  */
 export class SoapClient {
-  private client: HttpClient;
+  private client: HttpClient | null = null;
   private ewsUrl: string;
   private authType: string;
   private username: string;
@@ -38,19 +38,9 @@ export class SoapClient {
       console.error(`[SoapClient] Please use Basic auth instead`);
       throw new Error('NTLM auth not implemented. Please use Basic auth (EWS_AUTH_TYPE=basic)');
     } else {
-      // Basic auth — preemptive (Authorization header added in send())
-      console.error(`[SoapClient] Using Basic auth (preemptive)`);
-
-      this.client = axios.create({
-        timeout: 30000, // 30 seconds timeout
-        headers: {
-          'Content-Type': 'text/xml; charset=utf-8',
-        },
-        httpsAgent: new https.Agent({
-          rejectUnauthorized: false, // Ignore SSL certificate errors (like curl -k)
-        }),
-      });
-      console.error(`[SoapClient] Basic auth client created (with SSL ignore)`);
+      // Basic auth — use fetch instead of axios for simplicity
+      console.error(`[SoapClient] Using Basic auth with fetch (preemptive)`);
+      console.error(`[SoapClient] Basic auth client created (using fetch)`);
     }
   }
 
@@ -66,50 +56,80 @@ export class SoapClient {
     console.error(`[EWS] Sending request to ${this.ewsUrl}`);
     console.error(`[EWS] SOAPAction: ${soapAction}`);
 
-    try {
-      // Build headers explicitly - axios doesn't merge headers from create() with request config
-      const requestHeaders: Record<string, string> = {
-        'Content-Type': 'text/xml; charset=utf-8',
-        'SOAPAction': `"${soapAction}"`,  // SOAPAction MUST be in quotes!
-      };
+    // Build headers
+    const requestHeaders: Record<string, string> = {
+      'Content-Type': 'text/xml; charset=utf-8',
+      'SOAPAction': `"${soapAction}"`,  // SOAPAction MUST be in quotes!
+      'User-Agent': 'curl/8.21.0',
+    };
 
-      // Add User-Agent like curl (IIS/Exchange may filter by UA)
-      requestHeaders['User-Agent'] = 'curl/8.21.0';
+    if (this.authType === 'basic') {
+      // Use fetch for Basic auth (simpler, more reliable than axios)
+      const base64Credentials = Buffer.from(
+        `${this.username}:${this.password}`
+      ).toString('base64');
+      requestHeaders['Authorization'] = `Basic ${base64Credentials}`;
 
+      console.error(`[EWS] Using fetch with Basic auth`);
       console.error(`[EWS] Username: ${this.username}`);
       console.error(`[EWS] All request headers:`, JSON.stringify(requestHeaders, null, 2));
 
-      // Use axios built-in auth instead of manual Authorization header
-      const response = await this.client.post(this.ewsUrl, envelope, {
-        headers: requestHeaders,
-        auth: {
-          username: this.username,
-          password: this.password,
-        },
-      });
-      
-      console.error(`[EWS] Response status: ${response.status}`);
-      return response.data;
-    } catch (error: any) {
-      console.error(`[EWS] Error details:`, {
-        message: error.message,
-        status: error.response?.status,
-        statusText: error.response?.statusText,
-        headers: error.response?.headers,
-        data: typeof error.response?.data === 'string' 
-          ? error.response.data.substring(0, 300)
-          : JSON.stringify(error.response?.data)?.substring(0, 300),
-      });
+      try {
+        const response = await fetch(this.ewsUrl, {
+          method: 'POST',
+          headers: requestHeaders,
+          body: envelope,
+        });
 
-      if (error.response) {
-        const body = typeof error.response.data === 'string'
-          ? error.response.data.substring(0, 500)
-          : JSON.stringify(error.response.data)?.substring(0, 500);
-        throw new Error(
-          `EWS SOAP error (${error.response.status}): ${body || error.message}`
-        );
+        console.error(`[EWS] Response status: ${response.status}`);
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`EWS SOAP error (${response.status}): ${errorText.substring(0, 500)}`);
+        }
+
+        return await response.text();
+      } catch (error: any) {
+        console.error(`[EWS] Fetch error:`, error.message);
+        throw error;
       }
-      throw new Error(`EWS connection error: ${error.message}`);
+    } else {
+      // Use axios for NTLM (if implemented)
+      if (!this.client) {
+        throw new Error('NTLM auth not implemented');
+      }
+
+      console.error(`[EWS] Using axios`);
+      console.error(`[EWS] All request headers:`, JSON.stringify(requestHeaders, null, 2));
+
+      try {
+        const response = await this.client.post(this.ewsUrl, envelope, {
+          headers: requestHeaders,
+        });
+        
+        console.error(`[EWS] Response status: ${response.status}`);
+        return response.data;
+      } catch (error: any) {
+        console.error(`[EWS] Error details:`, {
+          message: error.message,
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+          headers: error.response?.headers,
+          data: typeof error.response?.data === 'string' 
+            ? error.response.data.substring(0, 300)
+            : JSON.stringify(error.response?.data)?.substring(0, 300),
+        });
+
+        if (error.response) {
+          const body = typeof error.response.data === 'string'
+            ? error.response.data.substring(0, 500)
+            : JSON.stringify(error.response.data)?.substring(0, 500);
+          throw new Error(
+            `EWS SOAP error (${error.response.status}): ${body || error.message}`
+          );
+        }
+        throw new Error(`EWS connection error: ${error.message}`);
+      }
     }
   }
 
