@@ -89,8 +89,8 @@ export class SoapClient {
       };
       console.error(`[EWS] Using Basic auth`);
     } else if (this.authType === 'ntlm') {
-      console.error(`[EWS] NTLM auth not implemented yet`);
-      throw new Error('NTLM auth not implemented. Please use Basic auth.');
+      // NTLM client already created in constructor, just use it
+      console.error(`[EWS] Using NTLM auth`);
     }
 
     try {
