@@ -41,6 +41,7 @@ export class SoapClient {
 
     console.error(`[EWS] Sending request to ${this.ewsUrl}`);
     console.error(`[EWS] SOAPAction: ${soapAction}`);
+    console.error(`[EWS] Full envelope:\n${envelope}`);
 
     // Build request config (like working script)
     const config: any = {
