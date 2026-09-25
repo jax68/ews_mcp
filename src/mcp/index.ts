@@ -170,25 +170,65 @@ async function main() {
           }
 
           // Otherwise → Streamable HTTP
-          try {
-            if (!streamableTransport) {
-              console.log('[MCP] Creating Streamable HTTP transport...');
-              streamableTransport = new StreamableHTTPServerTransport({
-                sessionIdGenerator: undefined,
-              });
-              const mcpServer = createServer(config);
-              await mcpServer.connect(streamableTransport);
-              console.log('[MCP] Streamable HTTP transport initialized');
-            }
+          console.log('[MCP] Streamable HTTP POST request');
+          
+          // Read body from request stream
+          const chunks: Buffer[] = [];
+          req.on('data', (chunk: Buffer) => {
+            chunks.push(chunk);
+          });
+          
+          req.on('end', async () => {
+            try {
+              const bodyStr = Buffer.concat(chunks).toString('utf8');
+              console.log(`[MCP] Streamable HTTP POST body length: ${bodyStr.length}`);
+              
+              let parsedBody: any = undefined;
+              if (bodyStr.trim()) {
+                try {
+                  parsedBody = JSON.parse(bodyStr);
+                  console.log(`[MCP] Streamable HTTP POST parsed body:`, JSON.stringify(parsedBody).substring(0, 200));
+                } catch (parseErr: any) {
+                  console.error(`[MCP] Streamable HTTP POST JSON parse error:`, parseErr.message);
+                  if (!res.headersSent) {
+                    res.writeHead(400, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ error: 'Invalid JSON' }));
+                  }
+                  return;
+                }
+              }
+              
+              if (!streamableTransport) {
+                console.log('[MCP] Creating Streamable HTTP transport...');
+                streamableTransport = new StreamableHTTPServerTransport({
+                  sessionIdGenerator: undefined,
+                });
+                const mcpServer = createServer(config);
+                await mcpServer.connect(streamableTransport);
+                console.log('[MCP] Streamable HTTP transport initialized');
+              }
 
-            await streamableTransport.handleRequest(req, res);
-          } catch (err: any) {
-            console.error('[MCP] Streamable HTTP Error:', err.message);
+              console.log('[MCP] Calling handleRequest with parsed body...');
+              await streamableTransport.handleRequest(req, res, parsedBody);
+              console.log('[MCP] Streamable HTTP POST handled successfully');
+            } catch (err: any) {
+              console.error('[MCP] Streamable HTTP Error:', err.message);
+              console.error('[MCP] Streamable HTTP Error stack:', err.stack);
+              if (!res.headersSent) {
+                res.writeHead(500, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
+              }
+            }
+          });
+          
+          req.on('error', (err) => {
+            console.error('[MCP] Streamable HTTP POST stream error:', err.message);
             if (!res.headersSent) {
               res.writeHead(500, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Internal server error' }));
+              res.end(JSON.stringify({ error: 'Stream error', details: err.message }));
             }
-          }
+          });
+          
           return;
         }
 
