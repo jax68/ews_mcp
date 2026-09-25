@@ -1,4 +1,5 @@
 import axios from 'axios';
+import https from 'https';
 import { NtlmClient } from 'axios-ntlm';
 import { Config } from '../config.js';
 
@@ -67,8 +68,11 @@ export class SoapClient {
         headers: {
           'Content-Type': 'text/xml; charset=utf-8',
         },
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false, // Ignore SSL certificate errors (like curl -k)
+        }),
       });
-      console.error(`[SoapClient] Basic auth client created`);
+      console.error(`[SoapClient] Basic auth client created (with SSL ignore)`);
     }
   }
 
