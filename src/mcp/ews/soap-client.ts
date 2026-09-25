@@ -1,6 +1,11 @@
 import axios from 'axios';
 import https from 'https';
+// @ts-ignore - httpntlm has no official TypeScript types
+import httpntlm from 'httpntlm';
 import { Config } from '../config.js';
+
+// Disable SSL certificate verification globally (like curl -k)
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
 /**
  * SOAP HTTP client for Exchange Web Services.
@@ -92,42 +97,20 @@ export class SoapClient {
         password: this.password,
       };
       console.error(`[EWS] Using Basic auth`);
-    } else if (this.authType === 'ntlm') {
-      // Dynamic import axios-ntlm only when needed
-      console.error(`[EWS] Using NTLM auth (dynamic import)`);
-      const { NtlmClient } = await import('axios-ntlm');
       
-      const httpsAgent = new https.Agent({
-        rejectUnauthorized: false,
-      });
-      
-      // Create NTLM client dynamically
-      const ntlmClient = NtlmClient(
-        {
-          username: this.ntlmCredentials!.username,
-          password: this.ntlmCredentials!.password,
-          domain: this.ntlmCredentials!.domain,
-          workstation: '',
-        },
-        {
-          httpsAgent,
-          timeout: 30000,
-        }
-      );
-      
-      // Use NTLM client for this request
       try {
-        const response = await ntlmClient.post(this.ewsUrl, envelope, config);
+        const response = await this.client.post(this.ewsUrl, envelope, config);
+        
         console.error(`[EWS] Response status: ${response.status}`);
         console.error(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
         return response.data;
       } catch (error: any) {
-        console.error(`[EWS] NTLM Error:`, {
+        console.error(`[EWS] Error:`, {
           message: error.message,
           status: error.response?.status,
           statusText: error.response?.statusText,
         });
-        
+
         if (error.response) {
           const body = typeof error.response.data === 'string'
             ? error.response.data.substring(0, 500)
@@ -138,30 +121,45 @@ export class SoapClient {
         }
         throw new Error(`EWS connection error: ${error.message}`);
       }
-    }
-
-    try {
-      const response = await this.client.post(this.ewsUrl, envelope, config);
+    } else if (this.authType === 'ntlm') {
+      // Use httpntlm for NTLM authentication
+      console.error(`[EWS] Using NTLM auth (httpntlm)`);
       
-      console.error(`[EWS] Response status: ${response.status}`);
-      console.error(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
-      return response.data;
-    } catch (error: any) {
-      console.error(`[EWS] Error:`, {
-        message: error.message,
-        status: error.response?.status,
-        statusText: error.response?.statusText,
-      });
-
-      if (error.response) {
-        const body = typeof error.response.data === 'string'
-          ? error.response.data.substring(0, 500)
-          : JSON.stringify(error.response.data)?.substring(0, 500);
-        throw new Error(
-          `EWS SOAP error (${error.response.status}): ${body || error.message}`
-        );
+      try {
+        const response = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+          httpntlm.post({
+            url: this.ewsUrl,
+            username: this.ntlmCredentials!.username,
+            password: this.ntlmCredentials!.password,
+            domain: this.ntlmCredentials!.domain,
+            workstation: '',
+            headers: {
+              'Content-Type': 'text/xml; charset=utf-8',
+              'SOAPAction': `"${soapAction}"`,
+            },
+            body: envelope,
+          }, (err: any, res: any) => {
+            if (err) return reject(err);
+            resolve(res);
+          });
+        });
+        
+        console.error(`[EWS] Response status: ${response.statusCode}`);
+        console.error(`[EWS] Response data (first 500 chars):`, response.body.substring(0, 500));
+        
+        if (response.statusCode !== 200) {
+          throw new Error(`EWS SOAP error (${response.statusCode}): ${response.body.substring(0, 500)}`);
+        }
+        
+        return response.body;
+      } catch (error: any) {
+        console.error(`[EWS] NTLM Error:`, {
+          message: error.message,
+        });
+        throw new Error(`EWS connection error: ${error.message}`);
       }
-      throw new Error(`EWS connection error: ${error.message}`);
+    } else {
+      throw new Error(`Unsupported auth type: ${this.authType}`);
     }
   }
 
