@@ -1,6 +1,5 @@
 import axios from 'axios';
 import https from 'https';
-import { NtlmClient } from 'axios-ntlm';
 import { Config } from '../config.js';
 
 /**
@@ -13,6 +12,7 @@ export class SoapClient {
   private authType: string;
   private username: string;
   private password: string;
+  private ntlmCredentials?: { username: string; password: string; domain: string };
 
   constructor(config: Config) {
     this.ewsUrl = config.ewsUrl;
@@ -26,7 +26,7 @@ export class SoapClient {
 
     // Create client based on auth type
     if (config.ewsAuthType === 'ntlm') {
-      console.error(`[SoapClient] Creating NTLM client`);
+      console.error(`[SoapClient] NTLM auth requested - will use dynamic import`);
       
       // Parse username for domain (format: DOMAIN\username or just username)
       let domain = '';
@@ -37,25 +37,22 @@ export class SoapClient {
         username = parts[1];
       }
       
-      const httpsAgent = new https.Agent({
-        rejectUnauthorized: false,
+      // Store credentials for later use
+      this.ntlmCredentials = {
+        username,
+        password: config.ewsPassword,
+        domain,
+      };
+      
+      // Create basic axios client (NTLM will be added dynamically)
+      this.client = axios.create({
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false,
+        }),
+        timeout: 30000,
       });
       
-      // Create NTLM client with full config
-      this.client = NtlmClient(
-        {
-          username: username,
-          password: config.ewsPassword,
-          domain: domain,
-          workstation: '',
-        },
-        {
-          httpsAgent,
-          timeout: 30000,
-        }
-      );
-      
-      console.error(`[SoapClient] NTLM client created (domain: ${domain}, username: ${username})`);
+      console.error(`[SoapClient] Basic client created for NTLM (domain: ${domain}, username: ${username})`);
     } else {
       // Basic auth - use axios with HTTPS agent (ignore SSL errors like curl -k)
       console.error(`[SoapClient] Creating Basic auth client`);
@@ -96,8 +93,51 @@ export class SoapClient {
       };
       console.error(`[EWS] Using Basic auth`);
     } else if (this.authType === 'ntlm') {
-      // NTLM client already created in constructor, just use it
-      console.error(`[EWS] Using NTLM auth`);
+      // Dynamic import axios-ntlm only when needed
+      console.error(`[EWS] Using NTLM auth (dynamic import)`);
+      const { NtlmClient } = await import('axios-ntlm');
+      
+      const httpsAgent = new https.Agent({
+        rejectUnauthorized: false,
+      });
+      
+      // Create NTLM client dynamically
+      const ntlmClient = NtlmClient(
+        {
+          username: this.ntlmCredentials!.username,
+          password: this.ntlmCredentials!.password,
+          domain: this.ntlmCredentials!.domain,
+          workstation: '',
+        },
+        {
+          httpsAgent,
+          timeout: 30000,
+        }
+      );
+      
+      // Use NTLM client for this request
+      try {
+        const response = await ntlmClient.post(this.ewsUrl, envelope, config);
+        console.error(`[EWS] Response status: ${response.status}`);
+        console.error(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
+        return response.data;
+      } catch (error: any) {
+        console.error(`[EWS] NTLM Error:`, {
+          message: error.message,
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+        });
+        
+        if (error.response) {
+          const body = typeof error.response.data === 'string'
+            ? error.response.data.substring(0, 500)
+            : JSON.stringify(error.response.data)?.substring(0, 500);
+          throw new Error(
+            `EWS SOAP error (${error.response.status}): ${body || error.message}`
+          );
+        }
+        throw new Error(`EWS connection error: ${error.message}`);
+      }
     }
 
     try {
