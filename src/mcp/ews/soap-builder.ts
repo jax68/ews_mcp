@@ -212,18 +212,6 @@ export function buildFindItem(
 ): string {
   const props = buildAdditionalProperties(additionalFields);
 
-  let restriction = '';
-  if (queryString) {
-    restriction = `<m:Restriction>
-        <t:Contains ContainmentMode="Substring" ContainmentComparison="IgnoreCase">
-          <t:FieldURI FieldURI="item:Subject"/>
-          <t:Constant Value="${escapeXml(queryString)}"/>
-        </t:Contains>
-      </m:Restriction>`;
-    // For AQS, use QueryString element instead
-    restriction = `<m:QueryString>${escapeXml(queryString)}</m:QueryString>`;
-  }
-
   let sortClause = '';
   if (sortBy) {
     const fieldUri = SORT_FIELD_URI_MAP[sortBy.field] || 'message:DateTimeReceived';
@@ -235,6 +223,12 @@ export function buildFindItem(
       </m:SortOrder>`;
   }
 
+  // QueryString goes AFTER IndexedPageItemView (AQS search)
+  let queryStringXml = '';
+  if (queryString) {
+    queryStringXml = `<m:QueryString>${escapeXml(queryString)}</m:QueryString>`;
+  }
+
   return `<m:FindItem Traversal="Shallow">
     <m:ItemShape>
       <t:BaseShape>IdOnly</t:BaseShape>
@@ -242,7 +236,7 @@ export function buildFindItem(
     </m:ItemShape>
     ${sortClause}
     <m:IndexedPageItemView MaxEntriesReturned="${maxResults}" Offset="${offset}" BasePoint="Beginning"/>
-    ${restriction}
+    ${queryStringXml}
     <m:ParentFolderIds>
       ${buildResolvedFolderId(folderId)}
     </m:ParentFolderIds>
