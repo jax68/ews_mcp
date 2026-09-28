@@ -2,7 +2,6 @@ import { loadConfig } from './config.js';
 import { createServer } from './server.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import http from 'http';
 import { VERSION } from './version.js';
 
@@ -27,9 +26,10 @@ async function main() {
     await mcpServer.connect(transport);
     console.error('Exchange EWS MCP server running on stdio');
   } else {
-    // HTTP transport with Streamable HTTP + SSE fallback
-    let streamableTransport: StreamableHTTPServerTransport | null = null;
-    const sseTransports = new Map<string, SSEServerTransport>();
+    // HTTP transport with Streamable HTTP (stateless mode)
+    // Create ONE global MCP Server for the entire application
+    const mcpServer = createServer(config);
+    console.log('[MCP] Global MCP server created');
 
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
@@ -60,181 +60,57 @@ async function main() {
         return;
       }
 
-      // MCP endpoint - GET for SSE fallback, POST for Streamable HTTP
-      if (url.pathname === '/mcp') {
-        console.log(`[MCP] ${req.method} /mcp`);
+      // MCP endpoint - POST only (Streamable HTTP)
+      if (url.pathname === '/mcp' && req.method === 'POST') {
+        console.log(`[MCP] POST /mcp`);
 
-        // GET request → SSE fallback (for n8n and old clients)
-        if (req.method === 'GET') {
-          console.log(`[MCP] GET request - creating SSE transport`);
-          try {
-            const sseTransport = new SSEServerTransport('/mcp', res);
-            const sessionId = sseTransport.sessionId;
-            sseTransports.set(sessionId, sseTransport);
-            console.log(`[MCP] SSE transport created, sessionId: ${sessionId}`);
-
-            const mcpServer = createServer(config);
-            console.log(`[MCP] MCP server created, connecting to SSE transport...`);
-            await mcpServer.connect(sseTransport);
-            console.log(`[MCP] MCP server connected to SSE transport`);
-
-            console.log(`[MCP] SSE session ${sessionId} connected`);
-
-            sseTransport.onclose = () => {
-              console.log(`[MCP] SSE session ${sessionId} closed`);
-              sseTransports.delete(sessionId);
-            };
-
-            sseTransport.onerror = (err) => {
-              console.error(`[MCP] SSE session ${sessionId} error:`, err.message);
-            };
-          } catch (err: any) {
-            console.error('[MCP] SSE Error:', err.message);
-            console.error('[MCP] SSE Error stack:', err.stack);
-            if (!res.headersSent) {
-              res.writeHead(500, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
-            }
-          }
-          return;
-        }
-
-        // POST request → route to SSE or Streamable HTTP based on sessionId
-        if (req.method === 'POST') {
-          const sessionId = url.searchParams.get('sessionId');
-
-          // If sessionId present → route to SSE transport
-          if (sessionId && sseTransports.has(sessionId)) {
-            const sseTransport = sseTransports.get(sessionId)!;
-            console.log(`[MCP] Routing POST to SSE session ${sessionId}`);
-            
-            // Read body manually and pass to handlePostMessage
-            const chunks: Buffer[] = [];
-            let bodyReadError = false;
-            
-            req.on('data', (chunk: Buffer) => {
-              chunks.push(chunk);
-            });
-            
-            req.on('end', async () => {
-              if (bodyReadError) return;
-              
-              try {
-                const bodyStr = Buffer.concat(chunks).toString('utf8');
-                console.log(`[MCP] SSE POST raw body length: ${bodyStr.length}`);
-                
-                if (!bodyStr.trim()) {
-                  console.error(`[MCP] SSE POST empty body`);
-                  if (!res.headersSent) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Empty request body' }));
-                  }
-                  return;
-                }
-                
-                let parsedBody: any;
-                try {
-                  parsedBody = JSON.parse(bodyStr);
-                  console.log(`[MCP] SSE POST parsed body:`, JSON.stringify(parsedBody).substring(0, 200));
-                } catch (parseErr: any) {
-                  console.error(`[MCP] SSE POST JSON parse error:`, parseErr.message);
-                  if (!res.headersSent) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Invalid JSON' }));
-                  }
-                  return;
-                }
-                
-                await sseTransport.handlePostMessage(req, res, parsedBody);
-                console.log(`[MCP] SSE POST handled successfully`);
-              } catch (err: any) {
-                console.error(`[MCP] SSE POST error:`, err.message);
-                console.error(`[MCP] SSE POST stack:`, err.stack);
-                if (!res.headersSent) {
-                  res.writeHead(500, { 'Content-Type': 'application/json' });
-                  res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
-                }
-              }
-            });
-            
-            req.on('error', (err) => {
-              bodyReadError = true;
-              console.error(`[MCP] SSE POST stream error:`, err.message);
-              if (!res.headersSent) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: 'Stream error', details: err.message }));
-              }
-            });
-            
-            return;
-          }
-
-          // Otherwise → Streamable HTTP
-          console.log('[MCP] Streamable HTTP POST request');
-          
-          // Read body from request stream
+        try {
+          // Read and parse body
           const chunks: Buffer[] = [];
-          req.on('data', (chunk: Buffer) => {
-            chunks.push(chunk);
-          });
+          req.on('data', (chunk: Buffer) => chunks.push(chunk));
           
-          req.on('end', async () => {
+          await new Promise<void>((resolve, reject) => {
+            req.on('end', resolve);
+            req.on('error', reject);
+          });
+
+          const bodyStr = Buffer.concat(chunks).toString('utf8');
+          let parsedBody: any = undefined;
+          
+          if (bodyStr.trim()) {
             try {
-              const bodyStr = Buffer.concat(chunks).toString('utf8');
-              console.log(`[MCP] Streamable HTTP POST body length: ${bodyStr.length}`);
-              
-              let parsedBody: any = undefined;
-              if (bodyStr.trim()) {
-                try {
-                  parsedBody = JSON.parse(bodyStr);
-                  console.log(`[MCP] Streamable HTTP POST parsed body:`, JSON.stringify(parsedBody).substring(0, 200));
-                } catch (parseErr: any) {
-                  console.error(`[MCP] Streamable HTTP POST JSON parse error:`, parseErr.message);
-                  if (!res.headersSent) {
-                    res.writeHead(400, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ error: 'Invalid JSON' }));
-                  }
-                  return;
-                }
-              }
-              
-              if (!streamableTransport) {
-                console.log('[MCP] Creating Streamable HTTP transport...');
-                streamableTransport = new StreamableHTTPServerTransport({
-                  sessionIdGenerator: undefined,
-                });
-                const mcpServer = createServer(config);
-                await mcpServer.connect(streamableTransport);
-                console.log('[MCP] Streamable HTTP transport initialized');
-              }
+              parsedBody = JSON.parse(bodyStr);
+              console.log(`[MCP] Request body:`, JSON.stringify(parsedBody).substring(0, 200));
+            } catch (parseErr: any) {
+              console.error(`[MCP] JSON parse error:`, parseErr.message);
+              res.writeHead(400, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ error: 'Invalid JSON' }));
+              return;
+            }
+          }
 
-              console.log('[MCP] Calling handleRequest with parsed body...');
-              await streamableTransport.handleRequest(req, res, parsedBody);
-              console.log('[MCP] Streamable HTTP POST handled successfully');
-            } catch (err: any) {
-              console.error('[MCP] Streamable HTTP Error:', err.message);
-              console.error('[MCP] Streamable HTTP Error stack:', err.stack);
-              if (!res.headersSent) {
-                res.writeHead(500, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
-              }
-            }
+          // Create NEW transport for THIS request (stateless mode)
+          const transport = new StreamableHTTPServerTransport({
+            sessionIdGenerator: undefined, // stateless mode
           });
-          
-          req.on('error', (err) => {
-            console.error('[MCP] Streamable HTTP POST stream error:', err.message);
-            if (!res.headersSent) {
-              res.writeHead(500, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ error: 'Stream error', details: err.message }));
-            }
-          });
-          
-          return;
+
+          // Connect global server to this transport
+          await mcpServer.connect(transport);
+          console.log(`[MCP] Transport connected to global server`);
+
+          // Handle the request
+          await transport.handleRequest(req, res, parsedBody);
+          console.log(`[MCP] Request handled successfully`);
+
+          // Transport will be garbage collected after response is sent
+        } catch (err: any) {
+          console.error('[MCP] Error:', err.message);
+          console.error('[MCP] Stack:', err.stack);
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
+          }
         }
-
-        // Other methods → 405
-        res.writeHead(405, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Method not allowed' }));
         return;
       }
 
