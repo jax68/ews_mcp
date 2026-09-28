@@ -253,23 +253,13 @@ export function buildFindItem(
 export function buildGetItem(itemId: string, additionalFields: string[], bodyType: BodyType = 'text'): string {
   const props = buildAdditionalProperties(additionalFields);
 
-  // If attachments are requested, we need to include them in the shape
-  const attachmentShape = additionalFields.includes('attachments')
-    ? `<t:AdditionalProperties>
-        ${additionalFields.filter(f => f !== 'attachments').map(f => {
-          const uri = FIELD_URI_MAP[f];
-          return uri ? `<t:FieldURI FieldURI="${uri}"/>` : '';
-        }).filter(Boolean).join('\n        ')}
-      </t:AdditionalProperties>`
-    : props;
-
   const bodyTypeXml = bodyType === 'html' ? 'HTML' : 'Text';
 
   return `<m:GetItem>
     <m:ItemShape>
       <t:BaseShape>IdOnly</t:BaseShape>
       <t:BodyType>${bodyTypeXml}</t:BodyType>
-      ${attachmentShape}
+      ${props}
     </m:ItemShape>
     <m:ItemIds>
       <t:ItemId Id="${escapeXml(itemId)}"/>
