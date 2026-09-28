@@ -298,7 +298,7 @@ export function createServer(config: Config): McpServer {
     {
       message_id: z.string().describe('The message ID to copy'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -317,7 +317,7 @@ export function createServer(config: Config): McpServer {
       message_ids: z.array(z.string()).describe('Message IDs to mark'),
       is_junk: z.boolean().optional().describe('True to mark as junk, false to unmark. Default: true'),
       move_item: z.boolean().optional().describe('Move to Junk folder. Default: true'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -336,7 +336,7 @@ export function createServer(config: Config): McpServer {
     'Download an attachment by its ID. Returns base64-encoded content.',
     {
       attachment_id: z.string().describe('The attachment ID'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -358,7 +358,7 @@ export function createServer(config: Config): McpServer {
         content: z.string().describe('Base64-encoded file content'),
         content_type: z.string().optional().describe('MIME type (e.g. application/pdf)'),
       })).describe('Attachments to add'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -375,7 +375,7 @@ export function createServer(config: Config): McpServer {
     'Delete one or more attachments by their IDs.',
     {
       attachment_ids: z.array(z.string()).describe('Attachment IDs to delete'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
