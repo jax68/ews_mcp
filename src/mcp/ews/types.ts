@@ -43,8 +43,8 @@ export const FIELD_URI_MAP: Record<string, string> = {
   in_reply_to: 'message:InReplyTo',
   conversation_id: 'item:ConversationId',
   folder_id: 'item:ParentFolderId',
-  date: 'message:DateTimeReceived',
-  sent_date: 'message:DateTimeSent',
+  date: 'item:DateTimeReceived',
+  sent_date: 'item:DateTimeSent',
   // Folder fields
   display_name: 'folder:DisplayName',
   folder_class: 'folder:FolderClass',
@@ -64,8 +64,8 @@ export type BaseShape = 'IdOnly' | 'Default' | 'AllProperties';
  * Maps our sort field names to EWS OrderField FieldURI.
  */
 export const SORT_FIELD_URI_MAP: Record<string, string> = {
-  date: 'message:DateTimeReceived',
-  subject: 'message:Subject',
+  date: 'item:DateTimeReceived',
+  subject: 'item:Subject',
   from: 'message:From',
   size: 'item:Size',
 };
