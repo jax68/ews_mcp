@@ -27,9 +27,8 @@ async function main() {
     console.error('Exchange EWS MCP server running on stdio');
   } else {
     // HTTP transport with Streamable HTTP (stateless mode)
-    // Create ONE global MCP Server for the entire application
-    const mcpServer = createServer(config);
-    console.log('[MCP] Global MCP server created');
+    // In stateless mode, create NEW McpServer for EACH request
+    console.log('[MCP] Stateless mode: creating new server per request');
 
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url || '/', `http://${req.headers.host}`);
@@ -89,20 +88,29 @@ async function main() {
             }
           }
 
+          // Create NEW McpServer for THIS request (stateless mode)
+          const mcpServer = createServer(config);
+          console.log(`[MCP] New MCP server created for this request`);
+
           // Create NEW transport for THIS request (stateless mode)
           const transport = new StreamableHTTPServerTransport({
             sessionIdGenerator: undefined, // stateless mode
           });
 
-          // Connect global server to this transport
+          // Connect this server to this transport
           await mcpServer.connect(transport);
-          console.log(`[MCP] Transport connected to global server`);
+          console.log(`[MCP] Transport connected to server`);
 
           // Handle the request
           await transport.handleRequest(req, res, parsedBody);
           console.log(`[MCP] Request handled successfully`);
 
-          // Transport will be garbage collected after response is sent
+          // Clean up after response is closed
+          res.on('close', () => {
+            transport.close();
+            mcpServer.close();
+            console.log(`[MCP] Transport and server closed`);
+          });
         } catch (err: any) {
           console.error('[MCP] Error:', err.message);
           console.error('[MCP] Stack:', err.stack);
