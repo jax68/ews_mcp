@@ -54,7 +54,7 @@ export class FolderTools {
   }): Promise<{ success: boolean; new_name: string }> {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const soapBody = buildUpdateFolderDisplayName(folderId, args.new_name);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateFolder, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateFolder);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'UpdateFolder');
 
@@ -71,7 +71,7 @@ export class FolderTools {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     const soapBody = buildDeleteFolder(folderId, deleteType);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteFolder, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteFolder);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'DeleteFolder');
 
@@ -90,7 +90,7 @@ export class FolderTools {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     const deleteSubFolders = args.delete_sub_folders || false;
     const soapBody = buildEmptyFolder(folderId, deleteType, deleteSubFolders);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.EmptyFolder, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.EmptyFolder);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'EmptyFolder');
 
@@ -105,7 +105,7 @@ export class FolderTools {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveFolder(folderId, destId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveFolder, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveFolder);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'MoveFolder');
     const newId = parseMovedFolderId(msg);
@@ -123,7 +123,7 @@ export class FolderTools {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyFolder(folderId, destId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyFolder, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyFolder);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CopyFolder');
     const newId = parseMovedFolderId(msg);

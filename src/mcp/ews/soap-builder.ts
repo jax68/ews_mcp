@@ -22,10 +22,17 @@ function escapeXml(str: string): string {
  * If the path is a single well-known alias, use DistinguishedFolderId.
  * Otherwise, caller must resolve the path to a real ID first.
  */
-export function buildFolderIdRef(folderPathOrId: string): string {
+export function buildFolderIdRef(folderPathOrId: string, mailbox?: string): string {
   if (isSingleWellKnown(folderPathOrId)) {
     const segments = parseFolderPath(folderPathOrId);
     const distinguished = getWellKnownId(segments[0])!;
+    if (mailbox) {
+      return `<t:DistinguishedFolderId Id="${distinguished}">
+        <t:Mailbox>
+          <t:EmailAddress>${escapeXml(mailbox)}</t:EmailAddress>
+        </t:Mailbox>
+      </t:DistinguishedFolderId>`;
+    }
     return `<t:DistinguishedFolderId Id="${distinguished}"/>`;
   }
   // Assume it's a real EWS folder ID
@@ -64,7 +71,7 @@ export function buildAdditionalProperties(fields: string[]): string {
 
 // ─── Folder operations ──────────────────────────────────────────────
 
-export function buildFindFolder(parentFolderId: string, additionalFields: string[] = []): string {
+export function buildFindFolder(parentFolderId: string, additionalFields: string[] = [], mailbox?: string): string {
   const props = buildAdditionalProperties(['display_name', 'child_folder_count', ...additionalFields]);
 
   return `<m:FindFolder Traversal="Shallow">
@@ -73,7 +80,7 @@ export function buildFindFolder(parentFolderId: string, additionalFields: string
       ${props}
     </m:FolderShape>
     <m:ParentFolderIds>
-      ${buildFolderIdRef(parentFolderId)}
+      ${buildFolderIdRef(parentFolderId, mailbox)}
     </m:ParentFolderIds>
   </m:FindFolder>`;
 }
@@ -95,8 +102,19 @@ export function buildGetFolder(folderId: string, additionalFields: string[] = []
 /**
  * Build GetFolder request using a DistinguishedFolderId.
  */
-export function buildGetDistinguishedFolder(distinguishedId: string, additionalFields: string[] = []): string {
+export function buildGetDistinguishedFolder(distinguishedId: string, additionalFields: string[] = [], mailbox?: string): string {
   const props = buildAdditionalProperties(['display_name', ...additionalFields]);
+  
+  let folderIdElement: string;
+  if (mailbox) {
+    folderIdElement = `<t:DistinguishedFolderId Id="${distinguishedId}">
+        <t:Mailbox>
+          <t:EmailAddress>${escapeXml(mailbox)}</t:EmailAddress>
+        </t:Mailbox>
+      </t:DistinguishedFolderId>`;
+  } else {
+    folderIdElement = `<t:DistinguishedFolderId Id="${distinguishedId}"/>`;
+  }
 
   return `<m:GetFolder>
     <m:FolderShape>
@@ -104,7 +122,7 @@ export function buildGetDistinguishedFolder(distinguishedId: string, additionalF
       ${props}
     </m:FolderShape>
     <m:FolderIds>
-      <t:DistinguishedFolderId Id="${distinguishedId}"/>
+      ${folderIdElement}
     </m:FolderIds>
   </m:GetFolder>`;
 }

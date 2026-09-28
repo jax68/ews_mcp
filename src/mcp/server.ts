@@ -43,7 +43,7 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().optional().describe('Folder path (e.g. "inbox" or "Projects/2024"). Default: msgfolderroot'),
       additional_fields: z.array(z.enum(FOLDER_ADDITIONAL_FIELDS)).optional().describe('Additional folder properties to include'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -60,7 +60,7 @@ export function createServer(config: Config): McpServer {
     'Create a folder at the specified path. Missing parent folders are created automatically. Example: "Projects/2024/Q1" creates all three levels.',
     {
       folder: z.string().describe('Full folder path to create (e.g. "Projects/2024/Q1")'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -78,7 +78,7 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Current folder path'),
       new_name: z.string().describe('New display name for the folder'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -96,7 +96,7 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Folder path to delete'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -115,7 +115,7 @@ export function createServer(config: Config): McpServer {
       folder: z.string().describe('Folder path to empty'),
       delete_sub_folders: z.boolean().optional().describe('Also delete subfolders. Default: false'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -133,7 +133,7 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Source folder path'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -151,7 +151,7 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Source folder path'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -178,7 +178,7 @@ export function createServer(config: Config): McpServer {
         field: z.enum(['date', 'subject', 'from', 'size']).describe('Field to sort by'),
         order: z.enum(['asc', 'desc']).describe('Sort order'),
       }).optional().describe('Sort options'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -196,7 +196,7 @@ export function createServer(config: Config): McpServer {
     {
       message_id: z.string().describe('The unique message ID'),
       additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [from, to, cc, date, body, is_read, has_attachments, attachments]'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -220,7 +220,7 @@ export function createServer(config: Config): McpServer {
       bcc: z.array(z.string()).optional().describe('BCC recipients'),
       importance: z.enum(['Low', 'Normal', 'High']).optional().describe('Message importance. Default: Normal'),
       just_draft: z.boolean().optional().describe('If true (default), save as draft only without sending. Set to false to send.'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -244,7 +244,7 @@ export function createServer(config: Config): McpServer {
       cc: z.array(z.string()).optional().describe('New CC recipients'),
       bcc: z.array(z.string()).optional().describe('New BCC recipients'),
       is_read: z.boolean().optional().describe('Mark as read/unread'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -262,7 +262,7 @@ export function createServer(config: Config): McpServer {
     {
       message_id: z.string().describe('The message ID to delete'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
@@ -280,7 +280,7 @@ export function createServer(config: Config): McpServer {
     {
       message_id: z.string().describe('The message ID to move'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox for impersonation'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {

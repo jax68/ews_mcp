@@ -74,8 +74,8 @@ export class SoapClient {
   /**
    * Send a SOAP request to EWS.
    */
-  async send(soapBody: string, soapAction: string, impersonatedMailbox?: string): Promise<string> {
-    const envelope = this.wrapInEnvelope(soapBody, impersonatedMailbox);
+  async send(soapBody: string, soapAction: string): Promise<string> {
+    const envelope = this.wrapInEnvelope(soapBody);
 
     console.error(`[EWS] Sending request to ${this.ewsUrl}`);
     console.error(`[EWS] SOAPAction: ${soapAction}`);
@@ -163,24 +163,13 @@ export class SoapClient {
     }
   }
 
-  private wrapInEnvelope(body: string, impersonatedMailbox?: string): string {
-    let impersonationBlock = '';
-    if (impersonatedMailbox) {
-      impersonationBlock = `
-        <t:ExchangeImpersonation>
-          <t:ConnectingSID>
-            <t:PrimarySmtpAddress>${escapeXml(impersonatedMailbox)}</t:PrimarySmtpAddress>
-          </t:ConnectingSID>
-        </t:ExchangeImpersonation>`;
-    }
-
+  private wrapInEnvelope(body: string): string {
     return `<?xml version="1.0" encoding="utf-8"?>
 <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
                xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types"
                xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
   <soap:Header>
     <t:RequestServerVersion Version="Exchange2013_SP1"/>
-    ${impersonationBlock}
   </soap:Header>
   <soap:Body>
     ${body}
