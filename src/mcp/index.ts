@@ -105,11 +105,12 @@ async function main() {
           await transport.handleRequest(req, res, parsedBody);
           console.log(`[MCP] Request handled successfully`);
 
-          // Clean up after request
-          await mcpServer.close();
-          console.log(`[MCP] Server closed`);
-
-          // Server and transport will be garbage collected after response is sent
+          // Clean up after response is closed
+          res.on('close', () => {
+            transport.close();
+            mcpServer.close();
+            console.log(`[MCP] Transport and server closed`);
+          });
         } catch (err: any) {
           console.error('[MCP] Error:', err.message);
           console.error('[MCP] Stack:', err.stack);
