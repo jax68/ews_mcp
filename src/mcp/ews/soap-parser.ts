@@ -101,25 +101,33 @@ export function extractResponseMessage(parsed: any, operationName: string): any 
 }
 
 /**
- * Parse a recipient (Mailbox element) into our format.
+ * Format a recipient as "name<email>" or just "email" if name equals email or is empty.
  */
-function parseRecipient(mailbox: any): Recipient {
-  if (!mailbox) return { name: '', email: '' };
-  return {
-    name: mailbox['t:Name'] || '',
-    email: mailbox['t:EmailAddress'] || '',
-  };
+function formatRecipient(mailbox: any): string {
+  if (!mailbox) return '';
+  const name = mailbox['t:Name'] || '';
+  const email = mailbox['t:EmailAddress'] || '';
+  if (!email) return name;
+  if (!name || name === email) return email;
+  return `${name}<${email}>`;
 }
 
 /**
- * Parse an array of recipients.
+ * Parse a recipient (Mailbox element) into formatted string.
  */
-function parseRecipients(recipients: any): Recipient[] {
-  if (!recipients) return [];
+function parseRecipient(mailbox: any): string {
+  return formatRecipient(mailbox);
+}
+
+/**
+ * Parse an array of recipients into comma-separated string.
+ */
+function parseRecipients(recipients: any): string {
+  if (!recipients) return '';
   const mailboxes = recipients['t:Mailbox'];
-  if (!mailboxes) return [];
+  if (!mailboxes) return '';
   const arr = Array.isArray(mailboxes) ? mailboxes : [mailboxes];
-  return arr.map(parseRecipient);
+  return arr.map(formatRecipient).join(', ');
 }
 
 /**
@@ -181,6 +189,9 @@ export function parseMessageInfo(item: any, requestedFields: string[]): MessageS
   }
   if (requestedFields.includes('reply_to') && item['t:ReplyTo']) {
     msg.reply_to = parseRecipients(item['t:ReplyTo']);
+  }
+  if (requestedFields.includes('subject') && item['t:Subject']) {
+    msg.subject = item['t:Subject'];
   }
   if (requestedFields.includes('date') && item['t:DateTimeReceived']) {
     msg.date = item['t:DateTimeReceived'];

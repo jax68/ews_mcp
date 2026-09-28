@@ -25,12 +25,12 @@ export interface FolderInfo {
 export interface MessageSummary {
   id: string;
   subject: string;
-  from?: Recipient;
-  to?: Recipient[];
-  cc?: Recipient[];
-  bcc?: Recipient[];
-  sender?: Recipient;
-  reply_to?: Recipient[];
+  from?: string;
+  to?: string;
+  cc?: string;
+  bcc?: string;
+  sender?: string;
+  reply_to?: string;
   date?: string;
   sent_date?: string;
   body?: string;
@@ -59,7 +59,7 @@ export type Importance = 'Low' | 'Normal' | 'High';
  * All additional fields that can be requested for messages.
  */
 export const MESSAGE_ADDITIONAL_FIELDS = [
-  'from', 'to', 'cc', 'bcc', 'sender', 'reply_to',
+  'subject', 'from', 'to', 'cc', 'bcc', 'sender', 'reply_to',
   'date', 'sent_date',
   'body', 'body_preview', 'body_type',
   'is_read', 'is_draft', 'has_attachments', 'attachments',
@@ -73,14 +73,14 @@ export type MessageAdditionalField = typeof MESSAGE_ADDITIONAL_FIELDS[number];
  * Default additional fields for search_messages (compact).
  */
 export const SEARCH_MESSAGE_DEFAULT_FIELDS: MessageAdditionalField[] = [
-  'from', 'date', 'is_read', 'has_attachments',
+  'subject', 'from', 'date', 'is_read', 'has_attachments',
 ];
 
 /**
  * Default additional fields for get_message (full).
  */
 export const GET_MESSAGE_DEFAULT_FIELDS: MessageAdditionalField[] = [
-  'from', 'to', 'cc', 'date', 'body', 'is_read', 'has_attachments', 'attachments',
+  'subject', 'from', 'to', 'cc', 'date', 'body', 'is_read', 'has_attachments', 'attachments',
 ];
 
 /**

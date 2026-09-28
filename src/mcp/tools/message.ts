@@ -76,10 +76,12 @@ export class MessageTools {
   async getMessage(args: {
     message_id: string;
     additional_fields?: MessageAdditionalField[];
+    body_type?: BodyType;
     mailbox?: string;
   }): Promise<MessageSummary> {
     const fields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
-    const soapBody = buildGetItem(args.message_id, fields);
+    const bodyType = args.body_type || 'text';
+    const soapBody = buildGetItem(args.message_id, fields, bodyType);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetItem');
