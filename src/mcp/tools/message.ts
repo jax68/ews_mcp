@@ -61,7 +61,7 @@ export class MessageTools {
       args.query,
       args.sort_by
     );
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindItem');
     const { messages, totalCount } = parseMessages(msg, fields);
@@ -80,7 +80,7 @@ export class MessageTools {
   }): Promise<MessageSummary> {
     const fields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const soapBody = buildGetItem(args.message_id, fields);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetItem');
     return parseGetItemResponse(msg, fields);
@@ -112,7 +112,7 @@ export class MessageTools {
       importance,
       sendIt
     );
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CreateItem');
     const ids = parseCreatedItemIds(msg);
@@ -143,7 +143,7 @@ export class MessageTools {
       bcc: args.bcc,
       isRead: args.is_read,
     });
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'UpdateItem');
 
@@ -157,7 +157,7 @@ export class MessageTools {
   }): Promise<{ success: boolean }> {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     const soapBody = buildDeleteItem(args.message_id, deleteType);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'DeleteItem');
 
@@ -171,7 +171,7 @@ export class MessageTools {
   }): Promise<{ success: boolean; new_message_id: string }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveItem(args.message_id, destId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'MoveItem');
     const newId = parseMovedItemId(msg);
@@ -186,7 +186,7 @@ export class MessageTools {
   }): Promise<{ success: boolean; new_message_id: string }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyItem(args.message_id, destId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CopyItem');
     const newId = parseMovedItemId(msg);
@@ -203,7 +203,7 @@ export class MessageTools {
     const isJunk = args.is_junk !== undefined ? args.is_junk : true;
     const moveItem = args.move_item !== undefined ? args.move_item : true;
     const soapBody = buildMarkAsJunk(args.message_ids, isJunk, moveItem);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.MarkAsJunk, args.mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.MarkAsJunk);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'MarkAsJunk');
 

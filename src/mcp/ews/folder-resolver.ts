@@ -123,9 +123,9 @@ export class FolderResolver {
     }
 
     console.error(`[FolderResolver] Parent ID resolved: ${parentId}`);
-    const soapBody = buildFindFolder(parentId);
+    const soapBody = buildFindFolder(parentId, [], mailbox);
     console.error(`[FolderResolver] Sending FindFolder request`);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
     console.error(`[FolderResolver] Response received, parsing...`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
@@ -142,9 +142,9 @@ export class FolderResolver {
       return cached.id;
     }
 
-    const soapBody = buildGetDistinguishedFolder(distinguishedId);
+    const soapBody = buildGetDistinguishedFolder(distinguishedId, [], mailbox);
     console.error(`[FolderResolver] Sending GetFolder request`);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder);
     console.error(`[FolderResolver] GetFolder response received`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetFolder');
@@ -163,8 +163,8 @@ export class FolderResolver {
   }
 
   private async findChildFolder(parentId: string, childName: string, mailbox?: string): Promise<string | null> {
-    const soapBody = buildFindFolder(parentId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder, mailbox);
+    const soapBody = buildFindFolder(parentId, [], mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
 
@@ -175,8 +175,11 @@ export class FolderResolver {
     if (!folders) return null;
 
     const arr = Array.isArray(folders) ? folders : [folders];
+    // Case-insensitive comparison for folder names
+    const childNameLower = childName.toLowerCase();
     for (const f of arr) {
-      if (f['t:DisplayName'] === childName) {
+      const displayName = f['t:DisplayName'];
+      if (displayName && displayName.toLowerCase() === childNameLower) {
         return f['t:FolderId']?.['@_Id'] || null;
       }
     }
@@ -186,7 +189,7 @@ export class FolderResolver {
 
   private async createChildFolder(parentId: string, name: string, mailbox?: string): Promise<string> {
     const soapBody = buildCreateFolder(name, parentId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateFolder, mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateFolder);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'CreateFolder');
 
