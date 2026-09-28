@@ -243,7 +243,7 @@ export function buildFindItem(
   </m:FindItem>`;
 }
 
-export function buildGetItem(itemId: string, additionalFields: string[]): string {
+export function buildGetItem(itemId: string, additionalFields: string[], bodyType: BodyType = 'text'): string {
   const props = buildAdditionalProperties(additionalFields);
 
   // If attachments are requested, we need to include them in the shape
@@ -256,9 +256,12 @@ export function buildGetItem(itemId: string, additionalFields: string[]): string
       </t:AdditionalProperties>`
     : props;
 
+  const bodyTypeXml = bodyType === 'html' ? 'HTML' : 'Text';
+
   return `<m:GetItem>
     <m:ItemShape>
       <t:BaseShape>IdOnly</t:BaseShape>
+      <t:BodyType>${bodyTypeXml}</t:BodyType>
       ${attachmentShape}
     </m:ItemShape>
     <m:ItemIds>

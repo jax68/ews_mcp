@@ -195,7 +195,8 @@ export function createServer(config: Config): McpServer {
     'Get a single message by its ID with full details.',
     {
       message_id: z.string().describe('The unique message ID'),
-      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [from, to, cc, date, body, is_read, has_attachments, attachments]'),
+      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, to, cc, date, body, is_read, has_attachments, attachments]'),
+      body_type: z.enum(['text', 'html']).optional().describe('Body format to request. Default: text'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
