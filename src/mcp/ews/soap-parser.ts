@@ -167,6 +167,9 @@ export function parseFolderInfo(folder: any, path: string = ''): FolderInfo {
  * Parse message info from EWS response.
  */
 export function parseMessageInfo(item: any, requestedFields: string[]): MessageSummary {
+  console.error(`[Parser] parseMessageInfo called with requestedFields:`, requestedFields);
+  console.error(`[Parser] Item keys:`, Object.keys(item || {}));
+  
   const msg: MessageSummary = {
     id: item['t:ItemId']?.['@_Id'] || '',
     subject: item['t:Subject'] || '',
@@ -175,8 +178,13 @@ export function parseMessageInfo(item: any, requestedFields: string[]): MessageS
   if (requestedFields.includes('from') && item['t:From']) {
     msg.from = parseRecipient(item['t:From']['t:Mailbox']);
   }
-  if (requestedFields.includes('to') && item['t:ToRecipients']) {
-    msg.to = parseRecipients(item['t:ToRecipients']);
+  if (requestedFields.includes('to')) {
+    console.error(`[Parser] Looking for 'to' field`);
+    console.error(`[Parser] item['t:ToRecipients']:`, item['t:ToRecipients']);
+    if (item['t:ToRecipients']) {
+      msg.to = parseRecipients(item['t:ToRecipients']);
+      console.error(`[Parser] Parsed to:`, msg.to);
+    }
   }
   if (requestedFields.includes('cc') && item['t:CcRecipients']) {
     msg.cc = parseRecipients(item['t:CcRecipients']);
@@ -220,8 +228,13 @@ export function parseMessageInfo(item: any, requestedFields: string[]): MessageS
   if (requestedFields.includes('has_attachments') && item['t:HasAttachments'] !== undefined) {
     msg.has_attachments = item['t:HasAttachments'] === 'true' || item['t:HasAttachments'] === true;
   }
-  if (requestedFields.includes('attachments') && item['t:Attachments']) {
-    msg.attachments = parseAttachments(item['t:Attachments']);
+  if (requestedFields.includes('attachments')) {
+    console.error(`[Parser] Looking for 'attachments' field`);
+    console.error(`[Parser] item['t:Attachments']:`, item['t:Attachments']);
+    if (item['t:Attachments']) {
+      msg.attachments = parseAttachments(item['t:Attachments']);
+      console.error(`[Parser] Parsed attachments:`, msg.attachments);
+    }
   }
   if (requestedFields.includes('size') && item['t:Size'] !== undefined) {
     msg.size = parseInt(item['t:Size'], 10);

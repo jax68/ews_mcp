@@ -53,16 +53,23 @@ export function buildResolvedFolderId(folderId: string): string {
  * Build AdditionalProperties element from field names.
  */
 export function buildAdditionalProperties(fields: string[]): string {
+  console.error(`[Builder] buildAdditionalProperties called with fields:`, fields);
+  
   if (fields.length === 0) return '';
 
   const props = fields
     .map(f => {
       const uri = FIELD_URI_MAP[f];
-      if (!uri) return null;
+      if (!uri) {
+        console.error(`[Builder] Field "${f}" not found in FIELD_URI_MAP`);
+        return null;
+      }
       return `<t:FieldURI FieldURI="${uri}"/>`;
     })
     .filter(Boolean)
     .join('\n        ');
+
+  console.error(`[Builder] Generated AdditionalProperties XML:`, props);
 
   return `<t:AdditionalProperties>
         ${props}
@@ -246,23 +253,13 @@ export function buildFindItem(
 export function buildGetItem(itemId: string, additionalFields: string[], bodyType: BodyType = 'text'): string {
   const props = buildAdditionalProperties(additionalFields);
 
-  // If attachments are requested, we need to include them in the shape
-  const attachmentShape = additionalFields.includes('attachments')
-    ? `<t:AdditionalProperties>
-        ${additionalFields.filter(f => f !== 'attachments').map(f => {
-          const uri = FIELD_URI_MAP[f];
-          return uri ? `<t:FieldURI FieldURI="${uri}"/>` : '';
-        }).filter(Boolean).join('\n        ')}
-      </t:AdditionalProperties>`
-    : props;
-
   const bodyTypeXml = bodyType === 'html' ? 'HTML' : 'Text';
 
   return `<m:GetItem>
     <m:ItemShape>
       <t:BaseShape>IdOnly</t:BaseShape>
       <t:BodyType>${bodyTypeXml}</t:BodyType>
-      ${attachmentShape}
+      ${props}
     </m:ItemShape>
     <m:ItemIds>
       <t:ItemId Id="${escapeXml(itemId)}"/>

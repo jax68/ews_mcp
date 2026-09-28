@@ -36,6 +36,7 @@ export const FIELD_URI_MAP: Record<string, string> = {
   is_read: 'message:IsRead',
   is_draft: 'item:IsDraft',
   has_attachments: 'item:HasAttachments',
+  attachments: 'item:Attachments',
   size: 'item:Size',
   importance: 'item:Importance',
   categories: 'item:Categories',
