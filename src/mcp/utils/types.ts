@@ -50,6 +50,7 @@ export interface MessageSummary {
   in_reply_to?: string;
   conversation_id?: string;
   folder_id?: string;
+  path?: string;
 }
 
 export type DeleteType = 'HardDelete' | 'SoftDelete' | 'MoveToDeletedItems';

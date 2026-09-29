@@ -2,6 +2,7 @@ import { SoapClient } from './soap-client.js';
 import {
   buildFindFolder,
   buildGetDistinguishedFolder,
+  buildGetFolder,
   buildCreateFolder,
 } from './soap-builder.js';
 import {
@@ -131,6 +132,63 @@ export class FolderResolver {
     const msg = extractResponseMessage(parsed, 'FindFolder');
     const parentPath = folderPath === 'msgfolderroot' ? '' : folderPath;
     return parseFolders(msg, parentPath);
+  }
+
+  /**
+   * Get the path of a folder by its ID.
+   * Returns the full path from root to the folder.
+   */
+  async getFolderPath(folderId: string, mailbox?: string): Promise<string> {
+    console.error(`[FolderResolver] getFolderPath called for ID: ${folderId}`);
+    
+    // Check cache
+    const cacheKey = `${mailbox || ''}:__path__:${folderId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      console.error(`[FolderResolver] Using cached path`);
+      return cached.id; // id field stores the path in this case
+    }
+
+    const pathParts: string[] = [];
+    let currentId = folderId;
+    const visitedIds = new Set<string>();
+    
+    // Walk up the folder hierarchy
+    while (currentId && !visitedIds.has(currentId)) {
+      visitedIds.add(currentId);
+      
+      const soapBody = buildGetFolder(currentId, ['parent_folder_id']);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'GetFolder');
+      
+      const folders = msg['m:Folders'];
+      if (!folders) break;
+      
+      const folder = folders['t:Folder'];
+      const arr = Array.isArray(folder) ? folder : [folder];
+      const folderData = arr[0];
+      
+      if (!folderData) break;
+      
+      const displayName = folderData['t:DisplayName'];
+      if (displayName) {
+        pathParts.unshift(displayName);
+      }
+      
+      const parentId = folderData['t:ParentFolderId']?.['@_Id'];
+      if (!parentId) break;
+      
+      currentId = parentId;
+    }
+    
+    const path = pathParts.join('/');
+    console.error(`[FolderResolver] Resolved path: ${path}`);
+    
+    // Cache the result
+    this.setCache(cacheKey, path);
+    
+    return path;
   }
 
   private async resolveDistinguishedFolder(distinguishedId: string, mailbox?: string): Promise<string> {
