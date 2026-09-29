@@ -80,7 +80,11 @@ export function buildAdditionalProperties(fields: string[]): string {
 
 export function buildFindFolder(parentFolderId: string, additionalFields: string[] = [], mailbox?: string, recursive: boolean = false): string {
   const traversal = recursive ? 'Deep' : 'Shallow';
-  const props = buildAdditionalProperties(['name', ...additionalFields]);
+  // Always request 'name' for path building, even if not in additional_fields
+  const fieldsToRequest = additionalFields.includes('name') 
+    ? additionalFields 
+    : ['name', ...additionalFields];
+  const props = buildAdditionalProperties(fieldsToRequest);
 
   return `<m:FindFolder Traversal="${traversal}">
     <m:FolderShape>
