@@ -133,14 +133,14 @@ function parseRecipients(recipients: any): string {
 /**
  * Parse folder info from EWS response.
  */
-export function parseFolderInfo(folder: any, path: string = '', requestedFields: string[] = []): FolderInfo {
+export function parseFolderInfo(folder: any, path: string, requestedFields: string[] = []): FolderInfo {
   const info: FolderInfo = {
-    name: folder['t:DisplayName'] || '',
+    path: path,
   };
 
-  // Path is optional - only set if requested in additional_fields
-  if (requestedFields.includes('path') && path) {
-    info.path = path;
+  // Name is optional - only set if requested in additional_fields
+  if (requestedFields.includes('name')) {
+    info.name = folder['t:DisplayName'] || '';
   }
 
   if (requestedFields.includes('child_count') && folder['t:ChildFolderCount'] !== undefined) {
@@ -322,7 +322,7 @@ function parseAttachments(attachments: any): AttachmentMeta[] {
 export function parseFolders(responseMessage: any, parentPath: string = '', requestedFields: string[] = []): FolderInfo[] {
   console.error(`[Parser] parseFolders called`);
   console.error(`[Parser] responseMessage keys:`, Object.keys(responseMessage || {}));
-  
+
   const rootFolder = responseMessage['m:RootFolder'];
   if (!rootFolder) {
     console.error(`[Parser] No m:RootFolder found in responseMessage`);
@@ -341,15 +341,16 @@ export function parseFolders(responseMessage: any, parentPath: string = '', requ
 
   const arr = Array.isArray(folders) ? folders : [folders];
   console.error(`[Parser] Found ${arr.length} folder(s)`);
-  
+
   return arr.map(f => {
     const name = f['t:DisplayName'] || '';
     // Build path from parent path + current folder name
     const path = parentPath ? `${parentPath}/${name}` : name;
-    return parseFolderInfo(f, path, requestedFields);
+    // Always request 'name' field to get DisplayName for path building
+    const fieldsWithName = requestedFields.includes('name') ? requestedFields : [...requestedFields, 'name'];
+    return parseFolderInfo(f, path, fieldsWithName);
   });
 }
-
 /**
  * Parse messages from FindItem response.
  */
