@@ -120,6 +120,17 @@ function parseRecipient(mailbox: any): string {
 }
 
 /**
+ * Parse a recipient (Mailbox element) into Recipient object.
+ */
+function parseRecipientObject(mailbox: any): Recipient {
+  if (!mailbox) return { name: '', email: '' };
+  return {
+    name: mailbox['t:Name'] || '',
+    email: mailbox['t:EmailAddress'] || '',
+  };
+}
+
+/**
  * Parse an array of recipients into comma-separated string.
  */
 function parseRecipients(recipients: any): string {
@@ -128,6 +139,17 @@ function parseRecipients(recipients: any): string {
   if (!mailboxes) return '';
   const arr = Array.isArray(mailboxes) ? mailboxes : [mailboxes];
   return arr.map(formatRecipient).join(', ');
+}
+
+/**
+ * Parse an array of recipients into array of Recipient objects.
+ */
+function parseRecipientsObject(recipients: any): Recipient[] {
+  if (!recipients) return [];
+  const mailboxes = recipients['t:Mailbox'];
+  if (!mailboxes) return [];
+  const arr = Array.isArray(mailboxes) ? mailboxes : [mailboxes];
+  return arr.map(parseRecipientObject);
 }
 
 /**
@@ -175,46 +197,49 @@ export function parseFolderInfo(folder: any, path: string, requestedFields: stri
 /**
  * Parse message info from EWS response.
  */
-export function parseMessageInfo(item: any, requestedFields: string[]): MessageSummary {
+export function parseMessageInfo(item: any, requestedFields: string[], fullAddresses: boolean = false): MessageSummary {
   console.error(`[Parser] parseMessageInfo called with requestedFields:`, requestedFields);
   console.error(`[Parser] Item keys:`, Object.keys(item || {}));
-  
+
   const msg: MessageSummary = {
     id: item['t:ItemId']?.['@_Id'] || '',
     subject: item['t:Subject'] || '',
   };
 
   if (requestedFields.includes('from') && item['t:From']) {
-    msg.from = parseRecipient(item['t:From']['t:Mailbox']);
+    msg.from = fullAddresses 
+      ? parseRecipientObject(item['t:From']['t:Mailbox'])
+      : parseRecipient(item['t:From']['t:Mailbox']);
   }
   if (requestedFields.includes('to')) {
     console.error(`[Parser] Looking for 'to' field`);
     console.error(`[Parser] item['t:ToRecipients']:`, item['t:ToRecipients']);
     if (item['t:ToRecipients']) {
-      msg.to = parseRecipients(item['t:ToRecipients']);
+      msg.to = fullAddresses
+        ? parseRecipientsObject(item['t:ToRecipients'])
+        : parseRecipients(item['t:ToRecipients']);
       console.error(`[Parser] Parsed to:`, msg.to);
     }
   }
-  if (requestedFields.includes('display_to') && item['t:DisplayTo']) {
-    msg.display_to = item['t:DisplayTo'];
-  }
   if (requestedFields.includes('cc') && item['t:CcRecipients']) {
-    msg.cc = parseRecipients(item['t:CcRecipients']);
-  }
-  if (requestedFields.includes('display_cc') && item['t:DisplayCc']) {
-    msg.display_cc = item['t:DisplayCc'];
+    msg.cc = fullAddresses
+      ? parseRecipientsObject(item['t:CcRecipients'])
+      : parseRecipients(item['t:CcRecipients']);
   }
   if (requestedFields.includes('bcc') && item['t:BccRecipients']) {
-    msg.bcc = parseRecipients(item['t:BccRecipients']);
-  }
-  if (requestedFields.includes('display_bcc') && item['t:DisplayBcc']) {
-    msg.display_bcc = item['t:DisplayBcc'];
+    msg.bcc = fullAddresses
+      ? parseRecipientsObject(item['t:BccRecipients'])
+      : parseRecipients(item['t:BccRecipients']);
   }
   if (requestedFields.includes('sender') && item['t:Sender']) {
-    msg.sender = parseRecipient(item['t:Sender']['t:Mailbox']);
+    msg.sender = fullAddresses
+      ? parseRecipientObject(item['t:Sender']['t:Mailbox'])
+      : parseRecipient(item['t:Sender']['t:Mailbox']);
   }
   if (requestedFields.includes('reply_to') && item['t:ReplyTo']) {
-    msg.reply_to = parseRecipients(item['t:ReplyTo']);
+    msg.reply_to = fullAddresses
+      ? parseRecipientsObject(item['t:ReplyTo'])
+      : parseRecipients(item['t:ReplyTo']);
   }
   if (requestedFields.includes('subject') && item['t:Subject']) {
     msg.subject = item['t:Subject'];
@@ -265,8 +290,8 @@ export function parseMessageInfo(item: any, requestedFields: string[]): MessageS
     const cats = item['t:Categories']['t:String'];
     msg.categories = cats ? (Array.isArray(cats) ? cats : [cats]) : [];
   }
-  if (requestedFields.includes('internet_message_id') && item['t:InternetMessageId']) {
-    msg.internet_message_id = item['t:InternetMessageId'];
+  if (requestedFields.includes('message_id') && item['t:InternetMessageId']) {
+    msg.message_id = item['t:InternetMessageId'];
   }
   if (requestedFields.includes('in_reply_to') && item['t:InReplyTo']) {
     msg.in_reply_to = item['t:InReplyTo'];
@@ -280,7 +305,6 @@ export function parseMessageInfo(item: any, requestedFields: string[]): MessageS
 
   return msg;
 }
-
 /**
  * Parse attachments from EWS response.
  */
@@ -355,7 +379,8 @@ export function parseFolders(responseMessage: any, parentPath: string = '', requ
  */
 export function parseMessages(
   responseMessage: any,
-  requestedFields: string[]
+  requestedFields: string[],
+  fullAddresses: boolean = false
 ): { messages: MessageSummary[]; totalCount: number } {
   const rootFolder = responseMessage['m:RootFolder'];
   if (!rootFolder) return { messages: [], totalCount: 0 };
@@ -365,7 +390,7 @@ export function parseMessages(
   if (!items) return { messages: [], totalCount };
 
   const arr = Array.isArray(items) ? items : [items];
-  const messages = arr.map(item => parseMessageInfo(item, requestedFields));
+  const messages = arr.map(item => parseMessageInfo(item, requestedFields, fullAddresses));
 
   return { messages, totalCount };
 }
@@ -373,7 +398,7 @@ export function parseMessages(
 /**
  * Parse a single item from GetItem response.
  */
-export function parseGetItemResponse(responseMessage: any, requestedFields: string[]): MessageSummary {
+export function parseGetItemResponse(responseMessage: any, requestedFields: string[], fullAddresses: boolean = false): MessageSummary {
   const items = responseMessage['m:Items'];
   if (!items) throw new Error('No Items in GetItem response');
 
@@ -381,7 +406,7 @@ export function parseGetItemResponse(responseMessage: any, requestedFields: stri
   if (!message) throw new Error('No Message in GetItem response');
 
   const msgArray = Array.isArray(message) ? message : [message];
-  return parseMessageInfo(msgArray[0], requestedFields);
+  return parseMessageInfo(msgArray[0], requestedFields, fullAddresses);
 }
 
 /**

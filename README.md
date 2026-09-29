@@ -1,6 +1,6 @@
 # Exchange EWS MCP Server
 
-**Version:** 0.4.4
+**Version:** 0.4.5
 
 MCP (Model Context Protocol) server for Microsoft Exchange Web Services (EWS). Provides LLM tools for managing Exchange folders, messages, and attachments via SOAP protocol.
 
