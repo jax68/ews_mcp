@@ -257,7 +257,7 @@ export function buildGetItem(itemId: string, additionalFields: string[], bodyTyp
 
   return `<m:GetItem>
     <m:ItemShape>
-      <t:BaseShape>Default</t:BaseShape>
+      <t:BaseShape>IdOnly</t:BaseShape>
       <t:BodyType>${bodyTypeXml}</t:BodyType>
       ${props}
     </m:ItemShape>

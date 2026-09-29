@@ -27,8 +27,11 @@ export const FIELD_URI_MAP: Record<string, string> = {
   // Message fields
   from: 'message:From',
   to: 'message:ToRecipients',
+  display_to: 'item:DisplayTo',
   cc: 'message:CcRecipients',
+  display_cc: 'item:DisplayCc',
   bcc: 'message:BccRecipients',
+  display_bcc: 'item:DisplayBcc',
   sender: 'message:Sender',
   reply_to: 'message:ReplyTo',
   subject: 'item:Subject',
