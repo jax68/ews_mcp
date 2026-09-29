@@ -50,6 +50,12 @@ export class MessageTools {
     const folderPath = args.folder || 'inbox';
     const folderId = await this.resolver.resolve(folderPath, args.mailbox);
     const fields = args.additional_fields || SEARCH_MESSAGE_DEFAULT_FIELDS;
+    
+    // Ensure folder_id is requested to build path
+    if (!fields.includes('folder_id')) {
+      fields.push('folder_id');
+    }
+    
     const maxResults = args.max_results || 50;
     const offset = args.offset || 0;
 
@@ -66,6 +72,17 @@ export class MessageTools {
     const msg = extractResponseMessage(parsed, 'FindItem');
     const { messages, totalCount } = parseMessages(msg, fields);
 
+    // Resolve folder paths for all messages
+    for (const message of messages) {
+      if (message.folder_id) {
+        try {
+          message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
+        } catch (err) {
+          console.error(`[MessageTools] Failed to resolve folder path for message ${message.id}:`, err);
+        }
+      }
+    }
+
     return {
       messages,
       total_count: totalCount,
@@ -80,12 +97,28 @@ export class MessageTools {
     mailbox?: string;
   }): Promise<MessageSummary> {
     const fields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
+    // Ensure folder_id is requested to build path
+    if (!fields.includes('folder_id')) {
+      fields.push('folder_id');
+    }
+    
     const bodyType = args.body_type || 'text';
     const soapBody = buildGetItem(args.message_id, fields, bodyType);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetItem');
-    return parseGetItemResponse(msg, fields);
+    const message = parseGetItemResponse(msg, fields);
+    
+    // Resolve folder path if folder_id is present
+    if (message.folder_id) {
+      try {
+        message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
+      } catch (err) {
+        console.error(`[MessageTools] Failed to resolve folder path:`, err);
+      }
+    }
+    
+    return message;
   }
 
   async sendMessage(args: {
