@@ -201,9 +201,8 @@ export class FolderResolver {
     return arr.map(f => {
       const id = f['t:FolderId']?.['@_Id'];
       const path = id ? buildPath(id) : '';
-      // Always request 'name' field to get DisplayName for path building
-      const fieldsWithName = requestedFields.includes('name') ? requestedFields : [...requestedFields, 'name'];
-      return parseFolderInfo(f, path, fieldsWithName);
+      // Use original requestedFields - don't add 'name' to response unless explicitly requested
+      return parseFolderInfo(f, path, requestedFields);
     });
   }
 

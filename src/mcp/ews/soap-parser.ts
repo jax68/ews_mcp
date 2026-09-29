@@ -346,9 +346,8 @@ export function parseFolders(responseMessage: any, parentPath: string = '', requ
     const name = f['t:DisplayName'] || '';
     // Build path from parent path + current folder name
     const path = parentPath ? `${parentPath}/${name}` : name;
-    // Always request 'name' field to get DisplayName for path building
-    const fieldsWithName = requestedFields.includes('name') ? requestedFields : [...requestedFields, 'name'];
-    return parseFolderInfo(f, path, fieldsWithName);
+    // Use original requestedFields - don't add 'name' to response unless explicitly requested
+    return parseFolderInfo(f, path, requestedFields);
   });
 }
 /**
