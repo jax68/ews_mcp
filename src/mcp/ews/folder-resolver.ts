@@ -131,7 +131,7 @@ export class FolderResolver {
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
     const parentPath = folderPath === 'msgfolderroot' ? '' : folderPath;
-    return parseFolders(msg, parentPath);
+    return parseFolders(msg, parentPath, additionalFields);
   }
 
   /**
