@@ -50,12 +50,15 @@ export class MessageTools {
   }): Promise<{ messages: MessageSummary[]; total_count: number; returned_count: number }> {
     const folderPath = args.folder || 'inbox';
     const folderId = await this.resolver.resolve(folderPath, args.mailbox);
-    const fields = args.additional_fields || SEARCH_MESSAGE_DEFAULT_FIELDS;
+    const requestedFields = args.additional_fields || SEARCH_MESSAGE_DEFAULT_FIELDS;
     const fullAddresses = args.full_addresses || false;
     
-    // Ensure folder_id is requested to build path
-    if (!fields.includes('folder_id')) {
-      fields.push('folder_id');
+    // Build fields to request from Exchange
+    const fieldsToRequest = [...requestedFields];
+    
+    // Ensure folder_id is requested to build path (if path was requested)
+    if (requestedFields.includes('path') && !fieldsToRequest.includes('folder_id')) {
+      fieldsToRequest.push('folder_id');
     }
     
     const maxResults = args.max_results || 50;
@@ -63,7 +66,7 @@ export class MessageTools {
 
     const soapBody = buildFindItem(
       folderId,
-      fields,
+      fieldsToRequest,
       maxResults,
       offset,
       args.query,
@@ -72,16 +75,29 @@ export class MessageTools {
     const response = await this.client.send(soapBody, SOAP_ACTIONS.FindItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindItem');
-    const { messages, totalCount } = parseMessages(msg, fields, fullAddresses);
+    const { messages, totalCount } = parseMessages(msg, fieldsToRequest, fullAddresses);
 
-    // Resolve folder paths for all messages
-    for (const message of messages) {
-      if (message.folder_id) {
-        try {
-          message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
-        } catch (err) {
-          console.error(`[MessageTools] Failed to resolve folder path for message ${message.id}:`, err);
+    // Resolve folder paths for all messages if requested
+    if (requestedFields.includes('path')) {
+      for (const message of messages) {
+        if (message.folder_id) {
+          try {
+            message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
+            console.error(`[MessageTools] Resolved path: ${message.path} from folder_id: ${message.folder_id}`);
+          } catch (err) {
+            console.error(`[MessageTools] Failed to resolve folder path for message ${message.id}:`, err);
+          }
         }
+      }
+    }
+
+    // Remove folder_id and path from response if they weren't explicitly requested
+    for (const message of messages) {
+      if (!requestedFields.includes('folder_id')) {
+        delete message.folder_id;
+      }
+      if (!requestedFields.includes('path')) {
+        delete message.path;
       }
     }
 
@@ -99,27 +115,42 @@ export class MessageTools {
     body_type?: BodyType;
     mailbox?: string;
   }): Promise<MessageSummary> {
-    const fields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
+    const requestedFields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const fullAddresses = args.full_addresses || false;
-    // Ensure folder_id is requested to build path
-    if (!fields.includes('folder_id')) {
-      fields.push('folder_id');
+    
+    // Build fields to request from Exchange
+    const fieldsToRequest = [...requestedFields];
+    
+    // Ensure folder_id is requested to build path (if path was requested)
+    if (requestedFields.includes('path') && !fieldsToRequest.includes('folder_id')) {
+      fieldsToRequest.push('folder_id');
     }
     
     const bodyType = args.body_type || 'text';
-    const soapBody = buildGetItem(args.message_id, fields, bodyType);
+    const soapBody = buildGetItem(args.message_id, fieldsToRequest, bodyType);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetItem');
-    const message = parseGetItemResponse(msg, fields, fullAddresses);
+    const message = parseGetItemResponse(msg, fieldsToRequest, fullAddresses);
     
-    // Resolve folder path if folder_id is present
-    if (message.folder_id) {
+    // Resolve folder path if requested
+    if (requestedFields.includes('path') && message.folder_id) {
       try {
         message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
+        console.error(`[MessageTools] Resolved path: ${message.path} from folder_id: ${message.folder_id}`);
       } catch (err) {
         console.error(`[MessageTools] Failed to resolve folder path:`, err);
       }
+    }
+    
+    // Remove folder_id from response if it wasn't explicitly requested
+    if (!requestedFields.includes('folder_id')) {
+      delete message.folder_id;
+    }
+    
+    // Remove path from response if it wasn't requested
+    if (!requestedFields.includes('path')) {
+      delete message.path;
     }
     
     return message;
