@@ -9,6 +9,7 @@ import {
   parseSoapResponse,
   extractResponseMessage,
   parseFolders,
+  parseFolderInfo,
 } from './soap-parser.js';
 import { parseFolderPath, getWellKnownId, isSingleWellKnown } from '../utils/well-known.js';
 import { SOAP_ACTIONS } from './types.js';
@@ -124,14 +125,84 @@ export class FolderResolver {
     }
 
     console.error(`[FolderResolver] Parent ID resolved: ${parentId}`);
-    const soapBody = buildFindFolder(parentId, additionalFields, mailbox, recursive);
+    
+    // For recursive search, we need parent_folder_id to build correct paths
+    const fieldsForRequest = recursive && !additionalFields.includes('parent_id')
+      ? [...additionalFields, 'parent_id']
+      : additionalFields;
+    
+    const soapBody = buildFindFolder(parentId, fieldsForRequest, mailbox, recursive);
     console.error(`[FolderResolver] Sending FindFolder request`);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
     console.error(`[FolderResolver] Response received, parsing...`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
     const parentPath = folderPath === 'msgfolderroot' ? '' : folderPath;
+    
+    // For recursive search, build a folder map and resolve paths correctly
+    if (recursive) {
+      return this.parseFoldersRecursive(msg, parentPath, parentId, additionalFields);
+    }
+    
     return parseFolders(msg, parentPath, additionalFields);
+  }
+
+  /**
+   * Parse folders recursively with correct path building.
+   */
+  private parseFoldersRecursive(responseMessage: any, parentPath: string, rootFolderId: string, requestedFields: string[]): FolderInfo[] {
+    const rootFolder = responseMessage['m:RootFolder'];
+    if (!rootFolder) return [];
+
+    const folders = rootFolder['t:Folders']?.['t:Folder'];
+    if (!folders) return [];
+
+    const arr = Array.isArray(folders) ? folders : [folders];
+    
+    // Build a map of folder ID -> folder data
+    const folderMap = new Map<string, any>();
+    for (const f of arr) {
+      const id = f['t:FolderId']?.['@_Id'];
+      if (id) {
+        folderMap.set(id, f);
+      }
+    }
+    
+    // Add root folder to map
+    folderMap.set(rootFolderId, {
+      't:FolderId': { '@_Id': rootFolderId },
+      't:DisplayName': parentPath.split('/').pop() || '',
+    });
+    
+    // Build paths for all folders
+    const pathCache = new Map<string, string>();
+    pathCache.set(rootFolderId, parentPath);
+    
+    const buildPath = (folderId: string): string => {
+      if (pathCache.has(folderId)) {
+        return pathCache.get(folderId)!;
+      }
+      
+      const folder = folderMap.get(folderId);
+      if (!folder) return '';
+      
+      const parentId = folder['t:ParentFolderId']?.['@_Id'];
+      if (!parentId) return '';
+      
+      const parentPath = buildPath(parentId);
+      const name = folder['t:DisplayName'] || '';
+      const fullPath = parentPath ? `${parentPath}/${name}` : name;
+      
+      pathCache.set(folderId, fullPath);
+      return fullPath;
+    };
+    
+    // Parse all folders with correct paths
+    return arr.map(f => {
+      const id = f['t:FolderId']?.['@_Id'];
+      const path = id ? buildPath(id) : '';
+      return parseFolderInfo(f, path, requestedFields);
+    });
   }
 
   /**
