@@ -27,8 +27,11 @@ export interface MessageSummary {
   subject: string;
   from?: string;
   to?: string;
+  display_to?: string;
   cc?: string;
+  display_cc?: string;
   bcc?: string;
+  display_bcc?: string;
   sender?: string;
   reply_to?: string;
   date?: string;
