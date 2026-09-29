@@ -186,11 +186,20 @@ export function parseMessageInfo(item: any, requestedFields: string[]): MessageS
       console.error(`[Parser] Parsed to:`, msg.to);
     }
   }
+  if (requestedFields.includes('display_to') && item['t:DisplayTo']) {
+    msg.to = item['t:DisplayTo'];
+  }
   if (requestedFields.includes('cc') && item['t:CcRecipients']) {
     msg.cc = parseRecipients(item['t:CcRecipients']);
   }
+  if (requestedFields.includes('display_cc') && item['t:DisplayCc']) {
+    msg.cc = item['t:DisplayCc'];
+  }
   if (requestedFields.includes('bcc') && item['t:BccRecipients']) {
     msg.bcc = parseRecipients(item['t:BccRecipients']);
+  }
+  if (requestedFields.includes('display_bcc') && item['t:DisplayBcc']) {
+    msg.bcc = item['t:DisplayBcc'];
   }
   if (requestedFields.includes('sender') && item['t:Sender']) {
     msg.sender = parseRecipient(item['t:Sender']['t:Mailbox']);
