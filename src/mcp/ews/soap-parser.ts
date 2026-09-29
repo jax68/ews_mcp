@@ -133,32 +133,32 @@ function parseRecipients(recipients: any): string {
 /**
  * Parse folder info from EWS response.
  */
-export function parseFolderInfo(folder: any, path: string = ''): FolderInfo {
+export function parseFolderInfo(folder: any, path: string = '', requestedFields: string[] = []): FolderInfo {
   const info: FolderInfo = {
     name: folder['t:DisplayName'] || '',
   };
 
-  // Path is optional - only set if provided
-  if (path) {
+  // Path is optional - only set if requested in additional_fields
+  if (requestedFields.includes('path') && path) {
     info.path = path;
   }
 
-  if (folder['t:ChildFolderCount'] !== undefined) {
+  if (requestedFields.includes('child_count') && folder['t:ChildFolderCount'] !== undefined) {
     info.child_count = parseInt(folder['t:ChildFolderCount'], 10);
   }
-  if (folder['t:TotalCount'] !== undefined) {
+  if (requestedFields.includes('total_count') && folder['t:TotalCount'] !== undefined) {
     info.total_count = parseInt(folder['t:TotalCount'], 10);
   }
-  if (folder['t:UnreadCount'] !== undefined) {
+  if (requestedFields.includes('unread_count') && folder['t:UnreadCount'] !== undefined) {
     info.unread_count = parseInt(folder['t:UnreadCount'], 10);
   }
-  if (folder['t:FolderClass'] !== undefined) {
+  if (requestedFields.includes('class') && folder['t:FolderClass'] !== undefined) {
     info.class = folder['t:FolderClass'];
   }
-  if (folder['t:ParentFolderId']) {
+  if (requestedFields.includes('parent_id') && folder['t:ParentFolderId']) {
     info.parent_id = folder['t:ParentFolderId']['@_Id'];
   }
-  if (folder['t:EffectiveRights']) {
+  if (requestedFields.includes('rights') && folder['t:EffectiveRights']) {
     const rights = folder['t:EffectiveRights'];
     const rightsList: string[] = [];
     for (const [key, value] of Object.entries(rights)) {
@@ -319,7 +319,7 @@ function parseAttachments(attachments: any): AttachmentMeta[] {
 /**
  * Parse folders from FindFolder response.
  */
-export function parseFolders(responseMessage: any, parentPath: string = ''): FolderInfo[] {
+export function parseFolders(responseMessage: any, parentPath: string = '', requestedFields: string[] = []): FolderInfo[] {
   console.error(`[Parser] parseFolders called`);
   console.error(`[Parser] responseMessage keys:`, Object.keys(responseMessage || {}));
   
@@ -346,7 +346,7 @@ export function parseFolders(responseMessage: any, parentPath: string = ''): Fol
     const name = f['t:DisplayName'] || '';
     // Build path from parent path + current folder name
     const path = parentPath ? `${parentPath}/${name}` : name;
-    return parseFolderInfo(f, path);
+    return parseFolderInfo(f, path, requestedFields);
   });
 }
 

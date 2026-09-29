@@ -111,7 +111,7 @@ export function buildGetFolder(folderId: string, additionalFields: string[] = []
  * Build GetFolder request using a DistinguishedFolderId.
  */
 export function buildGetDistinguishedFolder(distinguishedId: string, additionalFields: string[] = [], mailbox?: string): string {
-  const props = buildAdditionalProperties(['display_name', ...additionalFields]);
+  const props = buildAdditionalProperties(['name', ...additionalFields]);
   
   let folderIdElement: string;
   if (mailbox) {
