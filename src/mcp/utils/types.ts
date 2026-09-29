@@ -59,7 +59,7 @@ export type Importance = 'Low' | 'Normal' | 'High';
  * All additional fields that can be requested for messages.
  */
 export const MESSAGE_ADDITIONAL_FIELDS = [
-  'subject', 'from', 'to', 'cc', 'bcc', 'sender', 'reply_to',
+  'subject', 'from', 'to', 'display_to', 'cc', 'display_cc', 'bcc', 'display_bcc', 'sender', 'reply_to',
   'date', 'sent_date',
   'body', 'body_preview', 'body_type',
   'is_read', 'is_draft', 'has_attachments', 'attachments',
@@ -80,7 +80,7 @@ export const SEARCH_MESSAGE_DEFAULT_FIELDS: MessageAdditionalField[] = [
  * Default additional fields for get_message (full).
  */
 export const GET_MESSAGE_DEFAULT_FIELDS: MessageAdditionalField[] = [
-  'subject', 'from', 'to', 'cc', 'date', 'body', 'is_read', 'has_attachments', 'attachments',
+  'subject', 'from', 'to', 'display_to', 'cc', 'display_cc', 'date', 'body', 'is_read', 'has_attachments', 'attachments',
 ];
 
 /**
