@@ -27,7 +27,8 @@ export class FolderTools {
     mailbox?: string;
   }): Promise<{ folders: FolderInfo[]; total_count: number; returned_count: number }> {
     const parentPath = args.folder || 'msgfolderroot';
-    const children = await this.resolver.listChildren(parentPath, args.mailbox);
+    const additionalFields = args.additional_fields || [];
+    const children = await this.resolver.listChildren(parentPath, args.mailbox, additionalFields);
 
     return {
       folders: children,
