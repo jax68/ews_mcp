@@ -42,7 +42,8 @@ export function createServer(config: Config): McpServer {
     'List child folders of a given folder path. Use well-known aliases (inbox, sent_items, drafts, etc.) or a path like "Parent/Child". Default parent is msgfolderroot.',
     {
       folder: z.string().optional().describe('Folder path (e.g. "inbox" or "Projects/2024"). Default: msgfolderroot'),
-      additional_fields: z.array(z.enum(FOLDER_ADDITIONAL_FIELDS)).optional().describe('Additional folder properties to include'),
+      additional_fields: z.array(z.enum(FOLDER_ADDITIONAL_FIELDS)).optional().describe('Additional folder properties. Default (when not specified): [path, child_count, total_count, unread_count]. Available: [path, child_count, total_count, unread_count, class, parent_id, rights]'),
+      recursive: z.boolean().optional().describe('Recursively list all subfolders. Default: false'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
