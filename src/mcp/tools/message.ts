@@ -42,6 +42,7 @@ export class MessageTools {
     folder?: string;
     query?: string;
     additional_fields?: MessageAdditionalField[];
+    full_addresses?: boolean;
     max_results?: number;
     offset?: number;
     sort_by?: SortBy;
@@ -50,6 +51,7 @@ export class MessageTools {
     const folderPath = args.folder || 'inbox';
     const folderId = await this.resolver.resolve(folderPath, args.mailbox);
     const fields = args.additional_fields || SEARCH_MESSAGE_DEFAULT_FIELDS;
+    const fullAddresses = args.full_addresses || false;
     
     // Ensure folder_id is requested to build path
     if (!fields.includes('folder_id')) {
@@ -70,7 +72,7 @@ export class MessageTools {
     const response = await this.client.send(soapBody, SOAP_ACTIONS.FindItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindItem');
-    const { messages, totalCount } = parseMessages(msg, fields);
+    const { messages, totalCount } = parseMessages(msg, fields, fullAddresses);
 
     // Resolve folder paths for all messages
     for (const message of messages) {
@@ -93,10 +95,12 @@ export class MessageTools {
   async getMessage(args: {
     message_id: string;
     additional_fields?: MessageAdditionalField[];
+    full_addresses?: boolean;
     body_type?: BodyType;
     mailbox?: string;
   }): Promise<MessageSummary> {
     const fields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
+    const fullAddresses = args.full_addresses || false;
     // Ensure folder_id is requested to build path
     if (!fields.includes('folder_id')) {
       fields.push('folder_id');
@@ -107,7 +111,7 @@ export class MessageTools {
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetItem');
-    const message = parseGetItemResponse(msg, fields);
+    const message = parseGetItemResponse(msg, fields, fullAddresses);
     
     // Resolve folder path if folder_id is present
     if (message.folder_id) {

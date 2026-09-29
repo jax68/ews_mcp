@@ -172,7 +172,8 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().optional().describe('Folder path to search in. Default: inbox'),
       query: z.string().optional().describe('AQS query string (e.g. "from:john subject:report")'),
-      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [from, date, is_read, has_attachments]'),
+      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]'),
+      full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
       max_results: z.number().optional().describe('Maximum results to return. Default: 50'),
       offset: z.number().optional().describe('Offset for pagination. Default: 0'),
       sort_by: z.object({
@@ -196,7 +197,8 @@ export function createServer(config: Config): McpServer {
     'Get a single message by its ID with full details.',
     {
       message_id: z.string().describe('The unique message ID'),
-      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, to, cc, date, body, is_read, has_attachments, attachments]'),
+      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]'),
+      full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
       body_type: z.enum(['text', 'html']).optional().describe('Body format to request. Default: text'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
