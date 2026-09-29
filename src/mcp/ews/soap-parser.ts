@@ -135,19 +135,28 @@ function parseRecipients(recipients: any): string {
  */
 export function parseFolderInfo(folder: any, path: string = ''): FolderInfo {
   const info: FolderInfo = {
-    id: folder['t:FolderId']?.['@_Id'] || '',
-    display_name: folder['t:DisplayName'] || '',
-    path: path || folder['t:DisplayName'] || '',
+    name: folder['t:DisplayName'] || '',
   };
 
+  // Path is optional - only set if provided
+  if (path) {
+    info.path = path;
+  }
+
   if (folder['t:ChildFolderCount'] !== undefined) {
-    info.child_folder_count = parseInt(folder['t:ChildFolderCount'], 10);
+    info.child_count = parseInt(folder['t:ChildFolderCount'], 10);
+  }
+  if (folder['t:TotalCount'] !== undefined) {
+    info.total_count = parseInt(folder['t:TotalCount'], 10);
+  }
+  if (folder['t:UnreadCount'] !== undefined) {
+    info.unread_count = parseInt(folder['t:UnreadCount'], 10);
   }
   if (folder['t:FolderClass'] !== undefined) {
-    info.folder_class = folder['t:FolderClass'];
+    info.class = folder['t:FolderClass'];
   }
   if (folder['t:ParentFolderId']) {
-    info.parent_folder_id = folder['t:ParentFolderId']['@_Id'];
+    info.parent_id = folder['t:ParentFolderId']['@_Id'];
   }
   if (folder['t:EffectiveRights']) {
     const rights = folder['t:EffectiveRights'];
@@ -157,7 +166,7 @@ export function parseFolderInfo(folder: any, path: string = ''): FolderInfo {
         rightsList.push(key.replace('t:', ''));
       }
     }
-    info.effective_rights = rightsList;
+    info.rights = rightsList;
   }
 
   return info;
@@ -335,6 +344,7 @@ export function parseFolders(responseMessage: any, parentPath: string = ''): Fol
   
   return arr.map(f => {
     const name = f['t:DisplayName'] || '';
+    // Build path from parent path + current folder name
     const path = parentPath ? `${parentPath}/${name}` : name;
     return parseFolderInfo(f, path);
   });

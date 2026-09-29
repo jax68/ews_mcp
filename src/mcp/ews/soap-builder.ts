@@ -78,10 +78,11 @@ export function buildAdditionalProperties(fields: string[]): string {
 
 // ─── Folder operations ──────────────────────────────────────────────
 
-export function buildFindFolder(parentFolderId: string, additionalFields: string[] = [], mailbox?: string): string {
-  const props = buildAdditionalProperties(['display_name', 'child_folder_count', ...additionalFields]);
+export function buildFindFolder(parentFolderId: string, additionalFields: string[] = [], mailbox?: string, recursive: boolean = false): string {
+  const traversal = recursive ? 'Deep' : 'Shallow';
+  const props = buildAdditionalProperties(['name', ...additionalFields]);
 
-  return `<m:FindFolder Traversal="Shallow">
+  return `<m:FindFolder Traversal="${traversal}">
     <m:FolderShape>
       <t:BaseShape>IdOnly</t:BaseShape>
       ${props}

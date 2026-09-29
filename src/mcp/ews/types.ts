@@ -50,13 +50,13 @@ export const FIELD_URI_MAP: Record<string, string> = {
   date: 'item:DateTimeReceived',
   sent_date: 'item:DateTimeSent',
   // Folder fields
-  display_name: 'folder:DisplayName',
-  folder_class: 'folder:FolderClass',
-  parent_folder_id: 'folder:ParentFolderId',
-  child_folder_count: 'folder:ChildFolderCount',
+  name: 'folder:DisplayName',
+  class: 'folder:FolderClass',
+  parent_id: 'folder:ParentFolderId',
+  child_count: 'folder:ChildFolderCount',
   total_count: 'folder:TotalCount',
   unread_count: 'folder:UnreadCount',
-  effective_rights: 'folder:EffectiveRights',
+  rights: 'folder:EffectiveRights',
 };
 
 /**

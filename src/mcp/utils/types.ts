@@ -13,13 +13,14 @@ export interface AttachmentMeta {
 }
 
 export interface FolderInfo {
-  id: string;
-  display_name: string;
-  path: string;
-  child_folder_count?: number;
-  folder_class?: string;
-  parent_folder_id?: string;
-  effective_rights?: string[];
+  name: string;
+  path?: string;
+  child_count?: number;
+  total_count?: number;
+  unread_count?: number;
+  class?: string;
+  parent_id?: string;
+  rights?: string[];
 }
 
 export interface MessageSummary {
@@ -88,10 +89,17 @@ export const GET_MESSAGE_DEFAULT_FIELDS: MessageAdditionalField[] = [
 ];
 
 /**
+ * Default additional fields for folders (when additional_fields is not specified).
+ */
+export const FOLDER_DEFAULT_FIELDS: FolderAdditionalField[] = [
+  'path', 'child_count', 'total_count', 'unread_count',
+];
+
+/**
  * Additional fields for folders.
  */
 export const FOLDER_ADDITIONAL_FIELDS = [
-  'folder_class', 'parent_folder_id', 'child_folder_count', 'effective_rights',
+  'path', 'child_count', 'total_count', 'unread_count', 'class', 'parent_id', 'rights',
 ] as const;
 
 export type FolderAdditionalField = typeof FOLDER_ADDITIONAL_FIELDS[number];

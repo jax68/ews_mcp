@@ -109,8 +109,8 @@ export class FolderResolver {
   /**
    * List child folders of a given path.
    */
-  async listChildren(folderPath: string, mailbox?: string, additionalFields: string[] = []): Promise<FolderInfo[]> {
-    console.error(`[FolderResolver] listChildren called for: ${folderPath}`);
+  async listChildren(folderPath: string, mailbox?: string, additionalFields: string[] = [], recursive: boolean = false): Promise<FolderInfo[]> {
+    console.error(`[FolderResolver] listChildren called for: ${folderPath}, recursive: ${recursive}`);
     let parentId: string;
 
     if (isSingleWellKnown(folderPath)) {
@@ -124,7 +124,7 @@ export class FolderResolver {
     }
 
     console.error(`[FolderResolver] Parent ID resolved: ${parentId}`);
-    const soapBody = buildFindFolder(parentId, additionalFields, mailbox);
+    const soapBody = buildFindFolder(parentId, additionalFields, mailbox, recursive);
     console.error(`[FolderResolver] Sending FindFolder request`);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
     console.error(`[FolderResolver] Response received, parsing...`);

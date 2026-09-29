@@ -14,6 +14,7 @@ import {
 } from '../ews/soap-parser.js';
 import { SOAP_ACTIONS } from '../ews/types.js';
 import type { DeleteType, FolderAdditionalField, FolderInfo } from '../utils/types.js';
+import { FOLDER_DEFAULT_FIELDS } from '../utils/types.js';
 
 export class FolderTools {
   constructor(
@@ -24,11 +25,23 @@ export class FolderTools {
   async listFolders(args: {
     folder?: string;
     additional_fields?: FolderAdditionalField[];
+    recursive?: boolean;
     mailbox?: string;
   }): Promise<{ folders: FolderInfo[]; total_count: number; returned_count: number }> {
     const parentPath = args.folder || 'msgfolderroot';
-    const additionalFields = args.additional_fields || [];
-    const children = await this.resolver.listChildren(parentPath, args.mailbox, additionalFields);
+    const recursive = args.recursive || false;
+    
+    // Determine which fields to request
+    let additionalFields: string[];
+    if (args.additional_fields === undefined) {
+      // Use default fields when additional_fields is not specified
+      additionalFields = FOLDER_DEFAULT_FIELDS;
+    } else {
+      // Use explicitly specified fields (can be empty array)
+      additionalFields = args.additional_fields;
+    }
+    
+    const children = await this.resolver.listChildren(parentPath, args.mailbox, additionalFields, recursive);
 
     return {
       folders: children,
