@@ -400,18 +400,23 @@ export function parseMessages(
   responseMessage: any,
   requestedFields: string[],
   fullAddresses: boolean = false
-): { messages: MessageSummary[]; totalCount: number } {
+): { messages: MessageSummary[]; totalCount: number; nextOffset: number | null } {
   const rootFolder = responseMessage['m:RootFolder'];
-  if (!rootFolder) return { messages: [], totalCount: 0 };
+  if (!rootFolder) return { messages: [], totalCount: 0, nextOffset: null };
 
   const totalCount = parseInt(rootFolder['@_TotalItemsInView'] || '0', 10);
+  const includesLastItemInRange = rootFolder['@_IncludesLastItemInRange'] === 'true';
+  const indexedPagingOffset = parseInt(rootFolder['@_IndexedPagingOffset'] || '0', 10);
+  
+  const nextOffset = includesLastItemInRange ? null : indexedPagingOffset;
+  
   const items = rootFolder['t:Items']?.['t:Message'];
-  if (!items) return { messages: [], totalCount };
+  if (!items) return { messages: [], totalCount, nextOffset };
 
   const arr = Array.isArray(items) ? items : [items];
   const messages = arr.map(item => parseMessageInfo(item, requestedFields, fullAddresses));
 
-  return { messages, totalCount };
+  return { messages, totalCount, nextOffset };
 }
 
 /**
