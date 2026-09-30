@@ -9,7 +9,7 @@ export interface AttachmentMeta {
   id: string;
   file_name: string;
   content_type: string;
-  size: number;
+  size?: number;
 }
 
 export interface FolderInfo {
