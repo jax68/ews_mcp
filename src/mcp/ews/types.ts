@@ -43,7 +43,7 @@ export const FIELD_URI_MAP: Record<string, string> = {
   size: 'item:Size',
   importance: 'item:Importance',
   categories: 'item:Categories',
-  internet_message_id: 'message:InternetMessageId',
+  message_id: 'message:InternetMessageId',
   in_reply_to: 'item:InReplyTo',
   conversation_id: 'item:ConversationId',
   folder_id: 'item:ParentFolderId',
