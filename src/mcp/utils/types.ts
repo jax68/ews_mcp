@@ -30,7 +30,6 @@ export interface MessageSummary {
   to?: string | Recipient[];
   cc?: string | Recipient[];
   bcc?: string | Recipient[];
-  sender?: string | Recipient;
   reply_to?: string | Recipient[];
   date?: string;
   sent_date?: string;
@@ -61,12 +60,12 @@ export type Importance = 'Low' | 'Normal' | 'High';
  * All additional fields that can be requested for messages.
  */
 export const MESSAGE_ADDITIONAL_FIELDS = [
-  'subject', 'from', 'to', 'cc', 'bcc', 'sender', 'reply_to',
+  'subject', 'from', 'to', 'cc', 'bcc', 'reply_to',
   'date', 'sent_date',
   'body', 'body_preview', 'body_type',
   'is_read', 'is_draft', 'has_attachments', 'attachments',
   'size', 'importance', 'categories',
-  'message_id', 'in_reply_to', 'conversation_id', 'folder_id',
+  'message_id', 'in_reply_to', 'conversation_id', 'folder_id', 'path',
 ] as const;
 
 export type MessageAdditionalField = typeof MESSAGE_ADDITIONAL_FIELDS[number];

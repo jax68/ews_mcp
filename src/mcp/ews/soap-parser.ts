@@ -231,11 +231,6 @@ export function parseMessageInfo(item: any, requestedFields: string[], fullAddre
       ? parseRecipientsObject(item['t:BccRecipients'])
       : parseRecipients(item['t:BccRecipients']);
   }
-  if (requestedFields.includes('sender') && item['t:Sender']) {
-    msg.sender = fullAddresses
-      ? parseRecipientObject(item['t:Sender']['t:Mailbox'])
-      : parseRecipient(item['t:Sender']['t:Mailbox']);
-  }
   if (requestedFields.includes('reply_to') && item['t:ReplyTo']) {
     msg.reply_to = fullAddresses
       ? parseRecipientsObject(item['t:ReplyTo'])
