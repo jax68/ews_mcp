@@ -222,8 +222,6 @@ export function buildFindItem(
   queryString?: string,
   sortBy?: SortBy
 ): string {
-  const props = buildAdditionalProperties(additionalFields);
-
   let sortClause = '';
   if (sortBy) {
     const fieldUri = SORT_FIELD_URI_MAP[sortBy.field] || 'message:DateTimeReceived';
@@ -244,7 +242,6 @@ export function buildFindItem(
   return `<m:FindItem Traversal="Shallow">
     <m:ItemShape>
       <t:BaseShape>IdOnly</t:BaseShape>
-      ${props}
     </m:ItemShape>
     ${sortClause}
     <m:IndexedPageItemView MaxEntriesReturned="${maxResults}" Offset="${offset}" BasePoint="Beginning"/>
@@ -268,6 +265,24 @@ export function buildGetItem(itemId: string, additionalFields: string[], bodyTyp
     </m:ItemShape>
     <m:ItemIds>
       <t:ItemId Id="${escapeXml(itemId)}"/>
+    </m:ItemIds>
+  </m:GetItem>`;
+}
+
+export function buildGetItems(itemIds: string[], additionalFields: string[], bodyType: BodyType = 'text'): string {
+  const props = buildAdditionalProperties(additionalFields);
+  const bodyTypeXml = bodyType === 'html' ? 'HTML' : 'Text';
+  
+  const itemIdsXml = itemIds.map(id => `<t:ItemId Id="${escapeXml(id)}"/>`).join('\n      ');
+
+  return `<m:GetItem>
+    <m:ItemShape>
+      <t:BaseShape>IdOnly</t:BaseShape>
+      <t:BodyType>${bodyTypeXml}</t:BodyType>
+      ${props}
+    </m:ItemShape>
+    <m:ItemIds>
+      ${itemIdsXml}
     </m:ItemIds>
   </m:GetItem>`;
 }

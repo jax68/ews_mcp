@@ -429,6 +429,26 @@ export function parseGetItemResponse(responseMessage: any, requestedFields: stri
 }
 
 /**
+ * Parse multiple items from a single GetItemResponseMessage (batch request).
+ */
+export function parseGetItemsResponse(responseMessage: any, requestedFields: string[], fullAddresses: boolean = false): MessageSummary[] {
+  const items = responseMessage['m:Items'];
+  if (!items) {
+    console.error('[Parser] No m:Items in GetItemResponseMessage');
+    return [];
+  }
+
+  const message = items['t:Message'];
+  if (!message) {
+    console.error('[Parser] No t:Message in m:Items');
+    return [];
+  }
+
+  const msgArray = Array.isArray(message) ? message : [message];
+  return msgArray.map(item => parseMessageInfo(item, requestedFields, fullAddresses));
+}
+
+/**
  * Parse created item IDs from CreateItem response.
  */
 export function parseCreatedItemIds(responseMessage: any): string[] {

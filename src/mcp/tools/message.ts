@@ -3,6 +3,7 @@ import { FolderResolver } from '../ews/folder-resolver.js';
 import {
   buildFindItem,
   buildGetItem,
+  buildGetItems,
   buildCreateAndSendMessage,
   buildUpdateItem,
   buildDeleteItem,
@@ -15,6 +16,7 @@ import {
   extractResponseMessage,
   parseMessages,
   parseGetItemResponse,
+  parseGetItemsResponse,
   parseCreatedItemIds,
   parseMovedItemId,
 } from '../ews/soap-parser.js';
@@ -64,7 +66,8 @@ export class MessageTools {
     const maxResults = args.max_results || 50;
     const offset = args.offset || 0;
 
-    const soapBody = buildFindItem(
+    // Stage 1: FindItem - get message IDs only
+    const findSoapBody = buildFindItem(
       folderId,
       fieldsToRequest,
       maxResults,
@@ -72,10 +75,55 @@ export class MessageTools {
       args.query,
       args.sort_by
     );
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindItem);
-    const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'FindItem');
-    const { messages, totalCount } = parseMessages(msg, fieldsToRequest, fullAddresses);
+    const findResponse = await this.client.send(findSoapBody, SOAP_ACTIONS.FindItem);
+    const findParsed = parseSoapResponse(findResponse);
+    const findMsg = extractResponseMessage(findParsed, 'FindItem');
+    
+    // Extract message IDs from FindItem response
+    const rootFolder = findMsg['m:RootFolder'];
+    if (!rootFolder) {
+      return { messages: [], total_count: 0, returned_count: 0 };
+    }
+    
+    const totalCount = parseInt(rootFolder['@_TotalItemsInView'] || '0', 10);
+    const items = rootFolder['t:Items']?.['t:Message'];
+    if (!items) {
+      return { messages: [], total_count: totalCount, returned_count: 0 };
+    }
+    
+    const itemArray = Array.isArray(items) ? items : [items];
+    const messageIds = itemArray.map((item: any) => item['t:ItemId']?.['@_Id']).filter(Boolean);
+    
+    if (messageIds.length === 0) {
+      return { messages: [], total_count: totalCount, returned_count: 0 };
+    }
+    
+    console.error(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
+
+    // Stage 2: GetItems - fetch full details for all messages
+    const getSoapBody = buildGetItems(messageIds, fieldsToRequest);
+    const getResponse = await this.client.send(getSoapBody, SOAP_ACTIONS.GetItem);
+    const getParsed = parseSoapResponse(getResponse);
+    const getMsg = extractResponseMessage(getParsed, 'GetItem');
+    
+    // Parse response messages (GetItem returns multiple ResponseMessages)
+    const responseMessages = getMsg['m:ResponseMessages'];
+    if (!responseMessages) {
+      return { messages: [], total_count: totalCount, returned_count: 0 };
+    }
+    
+    const messages: MessageSummary[] = [];
+    const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
+    const responseMsgArray = Array.isArray(getItemResponseMessages) 
+      ? getItemResponseMessages 
+      : [getItemResponseMessages];
+    
+    for (const respMsg of responseMsgArray) {
+      if (respMsg['@_ResponseClass'] === 'Success') {
+        const parsedMessages = parseGetItemsResponse(respMsg, fieldsToRequest, fullAddresses);
+        messages.push(...parsedMessages);
+      }
+    }
 
     // Resolve folder paths for all messages if requested
     if (requestedFields.includes('path')) {

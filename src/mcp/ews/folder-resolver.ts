@@ -251,11 +251,15 @@ export class FolderResolver {
       const displayName = folderData['t:DisplayName'];
       const parentId = folderData['t:ParentFolderId']?.['@_Id'];
       
-      console.error(`[FolderResolver] displayName: ${displayName}, parentId: ${parentId}`);
+      console.error(`[FolderResolver] displayName: "${displayName}", parentId: ${parentId}`);
       
-      if (displayName) {
-        pathParts.unshift(displayName);
+      // Stop if displayName is empty (root of mailbox) or parentId equals currentId (self-referencing root)
+      if (!displayName || parentId === currentId) {
+        console.error(`[FolderResolver] Reached root, stopping path resolution`);
+        break;
       }
+      
+      pathParts.unshift(displayName);
       
       if (!parentId) break;
       
