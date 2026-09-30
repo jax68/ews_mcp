@@ -229,7 +229,7 @@ export class FolderResolver {
     while (currentId && !visitedIds.has(currentId)) {
       visitedIds.add(currentId);
       
-      const soapBody = buildGetFolder(currentId, ['parent_folder_id']);
+      const soapBody = buildGetFolder(currentId, ['parent_id', 'name']);
       const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder);
       const parsed = parseSoapResponse(response);
       const msg = extractResponseMessage(parsed, 'GetFolder');
@@ -241,14 +241,22 @@ export class FolderResolver {
       const arr = Array.isArray(folder) ? folder : [folder];
       const folderData = arr[0];
       
-      if (!folderData) break;
+      if (!folderData) {
+        console.error(`[FolderResolver] No folder data found`);
+        break;
+      }
+      
+      console.error(`[FolderResolver] Folder data keys:`, Object.keys(folderData));
       
       const displayName = folderData['t:DisplayName'];
+      const parentId = folderData['t:ParentFolderId']?.['@_Id'];
+      
+      console.error(`[FolderResolver] displayName: ${displayName}, parentId: ${parentId}`);
+      
       if (displayName) {
         pathParts.unshift(displayName);
       }
       
-      const parentId = folderData['t:ParentFolderId']?.['@_Id'];
       if (!parentId) break;
       
       currentId = parentId;
