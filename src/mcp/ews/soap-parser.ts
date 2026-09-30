@@ -404,7 +404,10 @@ export function parseMessages(
   const rootFolder = responseMessage['m:RootFolder'];
   if (!rootFolder) return { messages: [], totalCount: 0, nextOffset: null };
 
-  const totalCount = parseInt(rootFolder['@_TotalItemsInView'] || '0', 10);
+  const totalCountRaw = parseInt(rootFolder['@_TotalItemsInView'] || '0', 10);
+  // Exchange returns -1 when it cannot determine exact count with IndexedPageItemView
+  const totalCount = totalCountRaw < 0 ? 0 : totalCountRaw;
+  
   const includesLastItemInRange = rootFolder['@_IncludesLastItemInRange'] === 'true';
   const indexedPagingOffset = parseInt(rootFolder['@_IndexedPagingOffset'] || '0', 10);
   
