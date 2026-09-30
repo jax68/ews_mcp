@@ -49,7 +49,7 @@ export class MessageTools {
     offset?: number;
     sort_by?: SortBy;
     mailbox?: string;
-  }): Promise<{ messages: MessageSummary[]; total_count: number; returned_count: number }> {
+  }): Promise<{ messages: MessageSummary[]; total_count: number; returned_count: number; next_offset: number | null }> {
     const folderPath = args.folder || 'inbox';
     const folderId = await this.resolver.resolve(folderPath, args.mailbox);
     const requestedFields = args.additional_fields || SEARCH_MESSAGE_DEFAULT_FIELDS;
@@ -82,20 +82,24 @@ export class MessageTools {
     // Extract message IDs from FindItem response
     const rootFolder = findMsg['m:RootFolder'];
     if (!rootFolder) {
-      return { messages: [], total_count: 0, returned_count: 0 };
+      return { messages: [], total_count: 0, returned_count: 0, next_offset: null };
     }
     
     const totalCount = parseInt(rootFolder['@_TotalItemsInView'] || '0', 10);
+    const includesLastItemInRange = rootFolder['@_IncludesLastItemInRange'] === 'true';
+    const indexedPagingOffset = parseInt(rootFolder['@_IndexedPagingOffset'] || '0', 10);
+    const nextOffset = includesLastItemInRange ? null : indexedPagingOffset;
+    
     const items = rootFolder['t:Items']?.['t:Message'];
     if (!items) {
-      return { messages: [], total_count: totalCount, returned_count: 0 };
+      return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
     const itemArray = Array.isArray(items) ? items : [items];
     const messageIds = itemArray.map((item: any) => item['t:ItemId']?.['@_Id']).filter(Boolean);
     
     if (messageIds.length === 0) {
-      return { messages: [], total_count: totalCount, returned_count: 0 };
+      return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
     console.error(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
@@ -110,22 +114,22 @@ export class MessageTools {
     // GetItem returns ResponseMessages with multiple GetItemResponseMessage
     const envelope = getParsed['s:Envelope'];
     if (!envelope) {
-      return { messages: [], total_count: totalCount, returned_count: 0 };
+      return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
     const body = envelope['s:Body'];
     if (!body) {
-      return { messages: [], total_count: totalCount, returned_count: 0 };
+      return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
     const getItemResponse = body['m:GetItemResponse'];
     if (!getItemResponse) {
-      return { messages: [], total_count: totalCount, returned_count: 0 };
+      return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
     const responseMessages = getItemResponse['m:ResponseMessages'];
     if (!responseMessages) {
-      return { messages: [], total_count: totalCount, returned_count: 0 };
+      return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
     const messages: MessageSummary[] = [];
@@ -169,6 +173,7 @@ export class MessageTools {
       messages,
       total_count: totalCount,
       returned_count: messages.length,
+      next_offset: nextOffset,
     };
   }
 

@@ -168,14 +168,14 @@ export function createServer(config: Config): McpServer {
 
   server.tool(
     'search_messages',
-    'Search messages in a folder using AQS (Advanced Query Syntax). Examples: "from:john subject:report", "hasAttachments:true received:2024-01-01..2024-12-31".',
+    'Search messages in a folder using AQS (Advanced Query Syntax). Examples: "from:john subject:report", "hasAttachments:true received:2024-01-01..2024-12-31". Returns next_offset for pagination if more results are available.',
     {
       folder: z.string().optional().describe('Folder path to search in. Default: inbox'),
       query: z.string().optional().describe('AQS query string (e.g. "from:john subject:report")'),
       additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]. Use "path" to get folder path.'),
       full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
       max_results: z.number().optional().describe('Maximum results to return. Default: 50'),
-      offset: z.number().optional().describe('Offset for pagination. Default: 0'),
+      offset: z.number().optional().describe('Offset for pagination. Use next_offset from previous response to get next page. Default: 0'),
       sort_by: z.object({
         field: z.enum(['date', 'subject', 'from', 'size']).describe('Field to sort by'),
         order: z.enum(['asc', 'desc']).describe('Sort order'),
