@@ -23,7 +23,6 @@ export class AttachmentTools {
     id: string;
     file_name: string;
     content_type: string;
-    size: number;
     content: string;
   }> {
     const soapBody = buildGetAttachment(args.attachment_id);

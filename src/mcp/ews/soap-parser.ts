@@ -469,7 +469,6 @@ export function parseAttachment(responseMessage: any): {
   id: string;
   file_name: string;
   content_type: string;
-  size: number;
   content: string;
 } {
   const attachments = responseMessage['m:Attachments'];
@@ -485,7 +484,6 @@ export function parseAttachment(responseMessage: any): {
     id: att['t:AttachmentId']?.['@_Id'] || '',
     file_name: att['t:Name'] || '',
     content_type: att['t:ContentType'] || 'application/octet-stream',
-    size: parseInt(att['t:Size'] || '0', 10),
     content: att['t:Content'] || '',
   };
 }
