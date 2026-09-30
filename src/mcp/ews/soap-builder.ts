@@ -243,7 +243,7 @@ export function buildFindItem(
 
   return `<m:FindItem Traversal="Shallow">
     <m:ItemShape>
-      <t:BaseShape>IdOnly</t:BaseShape>
+      <t:BaseShape>Default</t:BaseShape>
       ${props}
     </m:ItemShape>
     ${sortClause}
