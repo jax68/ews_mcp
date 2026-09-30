@@ -98,7 +98,7 @@ export function buildFindFolder(parentFolderId: string, additionalFields: string
 }
 
 export function buildGetFolder(folderId: string, additionalFields: string[] = []): string {
-  const props = buildAdditionalProperties(['display_name', ...additionalFields]);
+  const props = buildAdditionalProperties(['name', ...additionalFields]);
 
   return `<m:GetFolder>
     <m:FolderShape>
