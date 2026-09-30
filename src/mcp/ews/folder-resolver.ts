@@ -207,6 +207,24 @@ export class FolderResolver {
   }
 
   /**
+   * Get the root folder ID (msgfolderroot) and cache it.
+   * This is used to detect when we've reached the root while building paths.
+   */
+  private async getRootFolderId(mailbox?: string): Promise<string> {
+    const cacheKey = `${mailbox || ''}:__root_folder_id__`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.id;
+    }
+
+    console.error(`[FolderResolver] Fetching msgfolderroot ID`);
+    const rootId = await this.resolveDistinguishedFolder('msgfolderroot', mailbox);
+    this.setCache(cacheKey, rootId);
+    console.error(`[FolderResolver] Cached msgfolderroot ID: ${rootId}`);
+    return rootId;
+  }
+
+  /**
    * Get the path of a folder by its ID.
    * Returns the full path from root to the folder.
    */
@@ -253,9 +271,16 @@ export class FolderResolver {
       
       console.error(`[FolderResolver] displayName: "${displayName}", parentId: ${parentId}`);
       
-      // Stop if displayName is empty (root of mailbox) or parentId equals currentId (self-referencing root)
+      // Stop if displayName is empty or parentId equals currentId (self-referencing root)
       if (!displayName || parentId === currentId) {
         console.error(`[FolderResolver] Reached root, stopping path resolution`);
+        break;
+      }
+      
+      // Stop if we reached the msgfolderroot (cached root folder ID)
+      const rootFolderId = await this.getRootFolderId(mailbox);
+      if (currentId === rootFolderId) {
+        console.error(`[FolderResolver] Reached msgfolderroot, stopping path resolution`);
         break;
       }
       
