@@ -254,8 +254,10 @@ export class FolderResolver {
       console.error(`[FolderResolver] displayName: "${displayName}", parentId: ${parentId}`);
       
       // Stop if displayName is empty (root of mailbox) or parentId equals currentId (self-referencing root)
-      if (!displayName || parentId === currentId) {
-        console.error(`[FolderResolver] Reached root, stopping path resolution`);
+      // Also stop for system folder names that shouldn't appear in user paths
+      const systemFolderNames = ['Корневой уровень хранилища', 'Root', 'Storage', 'Mailbox Root', 'Top of Information Store'];
+      if (!displayName || parentId === currentId || systemFolderNames.includes(displayName)) {
+        console.error(`[FolderResolver] Reached root or system folder, stopping path resolution`);
         break;
       }
       

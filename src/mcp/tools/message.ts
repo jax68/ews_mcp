@@ -99,9 +99,11 @@ export class MessageTools {
     }
     
     console.error(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
+    console.error(`[MessageTools] Requested fields:`, fieldsToRequest);
 
     // Stage 2: GetItems - fetch full details for all messages
     const getSoapBody = buildGetItems(messageIds, fieldsToRequest);
+    console.error(`[MessageTools] GetItems SOAP body:\n${getSoapBody}`);
     const getResponse = await this.client.send(getSoapBody, SOAP_ACTIONS.GetItem);
     const getParsed = parseSoapResponse(getResponse);
     
