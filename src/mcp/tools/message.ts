@@ -104,10 +104,24 @@ export class MessageTools {
     const getSoapBody = buildGetItems(messageIds, fieldsToRequest);
     const getResponse = await this.client.send(getSoapBody, SOAP_ACTIONS.GetItem);
     const getParsed = parseSoapResponse(getResponse);
-    const getMsg = extractResponseMessage(getParsed, 'GetItem');
     
-    // Parse response messages (GetItem returns multiple ResponseMessages)
-    const responseMessages = getMsg['m:ResponseMessages'];
+    // GetItem returns ResponseMessages with multiple GetItemResponseMessage
+    const envelope = getParsed['s:Envelope'];
+    if (!envelope) {
+      return { messages: [], total_count: totalCount, returned_count: 0 };
+    }
+    
+    const body = envelope['s:Body'];
+    if (!body) {
+      return { messages: [], total_count: totalCount, returned_count: 0 };
+    }
+    
+    const getItemResponse = body['m:GetItemResponse'];
+    if (!getItemResponse) {
+      return { messages: [], total_count: totalCount, returned_count: 0 };
+    }
+    
+    const responseMessages = getItemResponse['m:ResponseMessages'];
     if (!responseMessages) {
       return { messages: [], total_count: totalCount, returned_count: 0 };
     }
