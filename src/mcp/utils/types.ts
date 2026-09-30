@@ -25,7 +25,7 @@ export interface FolderInfo {
 
 export interface MessageSummary {
   id: string;
-  subject: string;
+  subject?: string;
   from?: string | Recipient;
   to?: string | Recipient[];
   cc?: string | Recipient[];

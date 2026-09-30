@@ -203,8 +203,12 @@ export function parseMessageInfo(item: any, requestedFields: string[], fullAddre
 
   const msg: MessageSummary = {
     id: item['t:ItemId']?.['@_Id'] || '',
-    subject: item['t:Subject'] || '',
   };
+
+  // subject is conditional
+  if (requestedFields.includes('subject')) {
+    msg.subject = item['t:Subject'] || '';
+  }
 
   if (requestedFields.includes('from') && item['t:From']) {
     msg.from = fullAddresses 
@@ -219,25 +223,45 @@ export function parseMessageInfo(item: any, requestedFields: string[], fullAddre
         ? parseRecipientsObject(item['t:ToRecipients'])
         : parseRecipients(item['t:ToRecipients']);
       console.error(`[Parser] Parsed to:`, msg.to);
+    } else {
+      console.error(`[Parser] WARNING: 'to' requested but t:ToRecipients not found in response`);
     }
   }
-  if (requestedFields.includes('cc') && item['t:CcRecipients']) {
-    msg.cc = fullAddresses
-      ? parseRecipientsObject(item['t:CcRecipients'])
-      : parseRecipients(item['t:CcRecipients']);
+  if (requestedFields.includes('cc')) {
+    console.error(`[Parser] Looking for 'cc' field`);
+    console.error(`[Parser] item['t:CcRecipients']:`, item['t:CcRecipients']);
+    if (item['t:CcRecipients']) {
+      msg.cc = fullAddresses
+        ? parseRecipientsObject(item['t:CcRecipients'])
+        : parseRecipients(item['t:CcRecipients']);
+      console.error(`[Parser] Parsed cc:`, msg.cc);
+    } else {
+      console.error(`[Parser] WARNING: 'cc' requested but t:CcRecipients not found in response`);
+    }
   }
-  if (requestedFields.includes('bcc') && item['t:BccRecipients']) {
-    msg.bcc = fullAddresses
-      ? parseRecipientsObject(item['t:BccRecipients'])
-      : parseRecipients(item['t:BccRecipients']);
+  if (requestedFields.includes('bcc')) {
+    console.error(`[Parser] Looking for 'bcc' field`);
+    console.error(`[Parser] item['t:BccRecipients']:`, item['t:BccRecipients']);
+    if (item['t:BccRecipients']) {
+      msg.bcc = fullAddresses
+        ? parseRecipientsObject(item['t:BccRecipients'])
+        : parseRecipients(item['t:BccRecipients']);
+      console.error(`[Parser] Parsed bcc:`, msg.bcc);
+    } else {
+      console.error(`[Parser] WARNING: 'bcc' requested but t:BccRecipients not found in response`);
+    }
   }
-  if (requestedFields.includes('reply_to') && item['t:ReplyTo']) {
-    msg.reply_to = fullAddresses
-      ? parseRecipientsObject(item['t:ReplyTo'])
-      : parseRecipients(item['t:ReplyTo']);
-  }
-  if (requestedFields.includes('subject') && item['t:Subject']) {
-    msg.subject = item['t:Subject'];
+  if (requestedFields.includes('reply_to')) {
+    console.error(`[Parser] Looking for 'reply_to' field`);
+    console.error(`[Parser] item['t:ReplyTo']:`, item['t:ReplyTo']);
+    if (item['t:ReplyTo']) {
+      msg.reply_to = fullAddresses
+        ? parseRecipientsObject(item['t:ReplyTo'])
+        : parseRecipients(item['t:ReplyTo']);
+      console.error(`[Parser] Parsed reply_to:`, msg.reply_to);
+    } else {
+      console.error(`[Parser] WARNING: 'reply_to' requested but t:ReplyTo not found in response`);
+    }
   }
   if (requestedFields.includes('date') && item['t:DateTimeReceived']) {
     msg.date = item['t:DateTimeReceived'];
