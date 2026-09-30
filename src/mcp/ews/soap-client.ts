@@ -3,6 +3,7 @@ import https from 'https';
 // @ts-ignore - httpntlm has no official TypeScript types
 import httpntlm from 'httpntlm';
 import { Config } from '../config.js';
+import { logger } from '../logger.js';
 
 // Disable SSL certificate verification globally (like curl -k)
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
@@ -25,14 +26,10 @@ export class SoapClient {
     this.username = config.ewsUsername;
     this.password = config.ewsPassword;
 
-    console.error(`[SoapClient] Initializing with auth type: ${config.ewsAuthType}`);
-    console.error(`[SoapClient] EWS URL: ${config.ewsUrl}`);
-    console.error(`[SoapClient] Username: ${config.ewsUsername}`);
+    logger.info(`[SoapClient] Initialized with auth type: ${config.ewsAuthType}`);
 
     // Create client based on auth type
     if (config.ewsAuthType === 'ntlm') {
-      console.error(`[SoapClient] NTLM auth requested - will use dynamic import`);
-      
       // Parse username for domain (format: DOMAIN\username or just username)
       let domain = '';
       let username = config.ewsUsername;
@@ -56,18 +53,14 @@ export class SoapClient {
         }),
         timeout: 30000,
       });
-      
-      console.error(`[SoapClient] Basic client created for NTLM (domain: ${domain}, username: ${username})`);
     } else {
       // Basic auth - use axios with HTTPS agent (ignore SSL errors like curl -k)
-      console.error(`[SoapClient] Creating Basic auth client`);
       this.client = axios.create({
         httpsAgent: new https.Agent({
           rejectUnauthorized: false,
         }),
         timeout: 30000,
       });
-      console.error(`[SoapClient] Basic auth client created`);
     }
   }
 
@@ -77,9 +70,8 @@ export class SoapClient {
   async send(soapBody: string, soapAction: string): Promise<string> {
     const envelope = this.wrapInEnvelope(soapBody);
 
-    console.error(`[EWS] Sending request to ${this.ewsUrl}`);
-    console.error(`[EWS] SOAPAction: ${soapAction}`);
-    console.error(`[EWS] Full envelope:\n${envelope}`);
+    logger.debug(`[EWS] SOAPAction: ${soapAction}`);
+    logger.debug(`[EWS] Full envelope:\n${envelope}`);
 
     // Build request config (like working script)
     const config: any = {
@@ -96,16 +88,15 @@ export class SoapClient {
         username: this.username,
         password: this.password,
       };
-      console.error(`[EWS] Using Basic auth`);
       
       try {
         const response = await this.client.post(this.ewsUrl, envelope, config);
         
-        console.error(`[EWS] Response status: ${response.status}`);
-        console.error(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
+        logger.info(`[EWS] ${soapAction} → ${response.status} OK`);
+        logger.debug(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
         return response.data;
       } catch (error: any) {
-        console.error(`[EWS] Error:`, {
+        logger.error(`[EWS] Error:`, {
           message: error.message,
           status: error.response?.status,
           statusText: error.response?.statusText,
@@ -123,8 +114,6 @@ export class SoapClient {
       }
     } else if (this.authType === 'ntlm') {
       // Use httpntlm for NTLM authentication
-      console.error(`[EWS] Using NTLM auth (httpntlm)`);
-      
       try {
         const response = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
           httpntlm.post({
@@ -144,8 +133,8 @@ export class SoapClient {
           });
         });
         
-        console.error(`[EWS] Response status: ${response.statusCode}`);
-        console.error(`[EWS] Response data (first 500 chars):`, response.body.substring(0, 500));
+        logger.info(`[EWS] ${soapAction} → ${response.statusCode} OK`);
+        logger.debug(`[EWS] Response data (first 500 chars):`, response.body.substring(0, 500));
         
         if (response.statusCode !== 200) {
           throw new Error(`EWS SOAP error (${response.statusCode}): ${response.body.substring(0, 500)}`);
@@ -153,7 +142,7 @@ export class SoapClient {
         
         return response.body;
       } catch (error: any) {
-        console.error(`[EWS] NTLM Error:`, {
+        logger.error(`[EWS] NTLM Error:`, {
           message: error.message,
         });
         throw new Error(`EWS connection error: ${error.message}`);

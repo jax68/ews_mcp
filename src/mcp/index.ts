@@ -4,21 +4,22 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import http from 'http';
 import { VERSION } from './version.js';
+import { logger } from './logger.js';
 
 async function main() {
-  console.log(`EWS MCP Server v${VERSION}`);
+  logger.info(`EWS MCP Server v${VERSION}`);
   
   const config = loadConfig();
 
   // Log configuration (except password)
-  console.log('=== Exchange EWS MCP Configuration ===');
-  console.log(`EWS URL:        ${config.ewsUrl}`);
-  console.log(`EWS Username:   ${config.ewsUsername}`);
-  console.log(`EWS Password:   ${'*'.repeat(config.ewsPassword.length)}`);
-  console.log(`EWS Auth Type:  ${config.ewsAuthType}`);
-  console.log(`MCP Transport:  ${config.mcpTransport}`);
-  console.log(`MCP Port:       ${config.mcpPort}`);
-  console.log('======================================');
+  logger.info('=== Exchange EWS MCP Configuration ===');
+  logger.info(`EWS URL:        ${config.ewsUrl}`);
+  logger.info(`EWS Username:   ${config.ewsUsername}`);
+  logger.info(`EWS Password:   ${'*'.repeat(config.ewsPassword.length)}`);
+  logger.info(`EWS Auth Type:  ${config.ewsAuthType}`);
+  logger.info(`MCP Transport:  ${config.mcpTransport}`);
+  logger.info(`MCP Port:       ${config.mcpPort}`);
+  logger.info('======================================');
 
   if (config.mcpTransport === 'stdio') {
     const mcpServer = createServer(config);
@@ -61,7 +62,7 @@ async function main() {
 
       // MCP endpoint - POST only (Streamable HTTP)
       if (url.pathname === '/mcp' && req.method === 'POST') {
-        console.log(`[MCP] POST /mcp`);
+        logger.debug(`[MCP] POST /mcp`);
 
         try {
           // Read and parse body
@@ -79,9 +80,9 @@ async function main() {
           if (bodyStr.trim()) {
             try {
               parsedBody = JSON.parse(bodyStr);
-              console.log(`[MCP] Request body:`, JSON.stringify(parsedBody).substring(0, 200));
+              logger.debug(`[MCP] Request body:`, JSON.stringify(parsedBody).substring(0, 200));
             } catch (parseErr: any) {
-              console.error(`[MCP] JSON parse error:`, parseErr.message);
+              logger.error(`[MCP] JSON parse error:`, parseErr.message);
               res.writeHead(400, { 'Content-Type': 'application/json' });
               res.end(JSON.stringify({ error: 'Invalid JSON' }));
               return;
@@ -90,7 +91,6 @@ async function main() {
 
           // Create NEW McpServer for THIS request (stateless mode)
           const mcpServer = createServer(config);
-          console.log(`[MCP] New MCP server created for this request`);
 
           // Create NEW transport for THIS request (stateless mode)
           const transport = new StreamableHTTPServerTransport({
@@ -99,21 +99,18 @@ async function main() {
 
           // Connect this server to this transport
           await mcpServer.connect(transport);
-          console.log(`[MCP] Transport connected to server`);
 
           // Handle the request
           await transport.handleRequest(req, res, parsedBody);
-          console.log(`[MCP] Request handled successfully`);
 
           // Clean up after response is closed
           res.on('close', () => {
             transport.close();
             mcpServer.close();
-            console.log(`[MCP] Transport and server closed`);
           });
         } catch (err: any) {
-          console.error('[MCP] Error:', err.message);
-          console.error('[MCP] Stack:', err.stack);
+          logger.error('[MCP] Error:', err.message);
+          logger.debug('[MCP] Stack:', err.stack);
           if (!res.headersSent) {
             res.writeHead(500, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));
@@ -128,14 +125,14 @@ async function main() {
     });
 
     server.listen(config.mcpPort, '0.0.0.0', () => {
-      console.log(`Exchange EWS MCP server running on HTTP port ${config.mcpPort}`);
-      console.log(`  Streamable HTTP: http://0.0.0.0:${config.mcpPort}/mcp`);
-      console.log(`  Health check:    http://0.0.0.0:${config.mcpPort}/health`);
+      logger.info(`Exchange EWS MCP server running on HTTP port ${config.mcpPort}`);
+      logger.info(`  Streamable HTTP: http://0.0.0.0:${config.mcpPort}/mcp`);
+      logger.info(`  Health check:    http://0.0.0.0:${config.mcpPort}/health`);
     });
   }
 }
 
 main().catch((err) => {
-  console.error('Fatal error:', err);
+  logger.error('Fatal error:', err);
   process.exit(1);
 });

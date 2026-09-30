@@ -14,6 +14,7 @@ import {
 import { parseFolderPath, getWellKnownId, isSingleWellKnown } from '../utils/well-known.js';
 import { SOAP_ACTIONS } from './types.js';
 import type { FolderInfo } from '../utils/types.js';
+import { logger } from '../logger.js';
 
 /**
  * Resolves folder paths to EWS folder IDs and creates paths recursively.
@@ -111,30 +112,24 @@ export class FolderResolver {
    * List child folders of a given path.
    */
   async listChildren(folderPath: string, mailbox?: string, additionalFields: string[] = [], recursive: boolean = false): Promise<FolderInfo[]> {
-    console.error(`[FolderResolver] listChildren called for: ${folderPath}, recursive: ${recursive}`);
+    logger.debug(`[FolderResolver] listChildren called for: ${folderPath}, recursive: ${recursive}`);
     let parentId: string;
 
     if (isSingleWellKnown(folderPath)) {
       const segments = parseFolderPath(folderPath);
       const distinguished = getWellKnownId(segments[0])!;
-      console.error(`[FolderResolver] Resolving well-known folder: ${distinguished}`);
       parentId = await this.resolveDistinguishedFolder(distinguished, mailbox);
     } else {
-      console.error(`[FolderResolver] Resolving path: ${folderPath}`);
       parentId = await this.resolve(folderPath, mailbox);
     }
 
-    console.error(`[FolderResolver] Parent ID resolved: ${parentId}`);
-    
     // For recursive search, we need parent_folder_id to build correct paths
     const fieldsForRequest = recursive && !additionalFields.includes('parent_id')
       ? [...additionalFields, 'parent_id']
       : additionalFields;
     
     const soapBody = buildFindFolder(parentId, fieldsForRequest, mailbox, recursive);
-    console.error(`[FolderResolver] Sending FindFolder request`);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
-    console.error(`[FolderResolver] Response received, parsing...`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'FindFolder');
     const parentPath = folderPath === 'msgfolderroot' ? '' : folderPath;
@@ -217,10 +212,9 @@ export class FolderResolver {
       return cached.id;
     }
 
-    console.error(`[FolderResolver] Fetching msgfolderroot ID`);
     const rootId = await this.resolveDistinguishedFolder('msgfolderroot', mailbox);
     this.setCache(cacheKey, rootId);
-    console.error(`[FolderResolver] Cached msgfolderroot ID: ${rootId}`);
+    logger.debug(`[FolderResolver] Cached msgfolderroot ID: ${rootId}`);
     return rootId;
   }
 
@@ -229,13 +223,12 @@ export class FolderResolver {
    * Returns the full path from root to the folder.
    */
   async getFolderPath(folderId: string, mailbox?: string): Promise<string> {
-    console.error(`[FolderResolver] getFolderPath called for ID: ${folderId}`);
+    logger.debug(`[FolderResolver] getFolderPath called for ID: ${folderId}`);
     
     // Check cache
     const cacheKey = `${mailbox || ''}:__path__:${folderId}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      console.error(`[FolderResolver] Using cached path`);
       return cached.id; // id field stores the path in this case
     }
 
@@ -260,27 +253,23 @@ export class FolderResolver {
       const folderData = arr[0];
       
       if (!folderData) {
-        console.error(`[FolderResolver] No folder data found`);
+        logger.error(`[FolderResolver] No folder data found`);
         break;
       }
-      
-      console.error(`[FolderResolver] Folder data keys:`, Object.keys(folderData));
       
       const displayName = folderData['t:DisplayName'];
       const parentId = folderData['t:ParentFolderId']?.['@_Id'];
       
-      console.error(`[FolderResolver] displayName: "${displayName}", parentId: ${parentId}`);
-      
       // Stop if displayName is empty or parentId equals currentId (self-referencing root)
       if (!displayName || parentId === currentId) {
-        console.error(`[FolderResolver] Reached root, stopping path resolution`);
+        logger.debug(`[FolderResolver] Reached root, stopping path resolution`);
         break;
       }
       
       // Stop if we reached the msgfolderroot (cached root folder ID)
       const rootFolderId = await this.getRootFolderId(mailbox);
       if (currentId === rootFolderId) {
-        console.error(`[FolderResolver] Reached msgfolderroot, stopping path resolution`);
+        logger.debug(`[FolderResolver] Reached msgfolderroot, stopping path resolution`);
         break;
       }
       
@@ -292,7 +281,7 @@ export class FolderResolver {
     }
     
     const path = pathParts.join('/');
-    console.error(`[FolderResolver] Resolved path: ${path}`);
+    logger.info(`[FolderResolver] Resolved path: ${path}`);
     
     // Cache the result
     this.setCache(cacheKey, path);
@@ -301,18 +290,14 @@ export class FolderResolver {
   }
 
   private async resolveDistinguishedFolder(distinguishedId: string, mailbox?: string): Promise<string> {
-    console.error(`[FolderResolver] resolveDistinguishedFolder: ${distinguishedId}`);
     const cacheKey = `${mailbox || ''}:__distinguished__:${distinguishedId}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      console.error(`[FolderResolver] Using cached ID`);
       return cached.id;
     }
 
     const soapBody = buildGetDistinguishedFolder(distinguishedId, [], mailbox);
-    console.error(`[FolderResolver] Sending GetFolder request`);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder);
-    console.error(`[FolderResolver] GetFolder response received`);
     const parsed = parseSoapResponse(response);
     const msg = extractResponseMessage(parsed, 'GetFolder');
 
@@ -324,7 +309,6 @@ export class FolderResolver {
     const id = arr[0]?.['t:FolderId']?.['@_Id'];
     if (!id) throw new Error(`Cannot resolve distinguished folder: ${distinguishedId}`);
 
-    console.error(`[FolderResolver] Resolved to ID: ${id}`);
     this.setCache(cacheKey, id);
     return id;
   }

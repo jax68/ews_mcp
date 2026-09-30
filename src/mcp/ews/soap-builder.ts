@@ -5,6 +5,7 @@ import {
 } from './types.js';
 import { parseFolderPath, isWellKnown, getWellKnownId, isSingleWellKnown } from '../utils/well-known.js';
 import type { SortBy, DeleteType, BodyType, Importance } from '../utils/types.js';
+import { logger } from '../logger.js';
 
 function escapeXml(str: string): string {
   return str
@@ -53,23 +54,19 @@ export function buildResolvedFolderId(folderId: string): string {
  * Build AdditionalProperties element from field names.
  */
 export function buildAdditionalProperties(fields: string[]): string {
-  console.error(`[Builder] buildAdditionalProperties called with fields:`, fields);
-  
   if (fields.length === 0) return '';
 
   const props = fields
     .map(f => {
       const uri = FIELD_URI_MAP[f];
       if (!uri) {
-        console.error(`[Builder] Field "${f}" not found in FIELD_URI_MAP`);
+        logger.error(`[Builder] Field "${f}" not found in FIELD_URI_MAP`);
         return null;
       }
       return `<t:FieldURI FieldURI="${uri}"/>`;
     })
     .filter(Boolean)
     .join('\n        ');
-
-  console.error(`[Builder] Generated AdditionalProperties XML:`, props);
 
   return `<t:AdditionalProperties>
         ${props}

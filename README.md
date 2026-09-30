@@ -1,6 +1,6 @@
 # Exchange EWS MCP Server
 
-**Version:** 0.4.10
+**Version:** 0.5.0
 
 MCP (Model Context Protocol) server for Microsoft Exchange Web Services (EWS). Provides LLM tools for managing Exchange folders, messages, and attachments via SOAP protocol.
 
@@ -72,6 +72,7 @@ MCP_TRANSPORT=http node dist/mcp/index.js
 | `EWS_AUTH_TYPE` | ❌ | `ntlm` | `basic` or `ntlm` |
 | `MCP_TRANSPORT` | ❌ | `stdio` | `stdio` or `http` |
 | `MCP_PORT` | ❌ | `3000` | HTTP port (when transport=http) |
+| `LOG_LEVEL` | ❌ | `info` | Log level: `error`, `info`, or `debug` |
 
 ## Available Tools
 
