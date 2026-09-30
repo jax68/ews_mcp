@@ -7,6 +7,7 @@ import { MessageTools } from './tools/message.js';
 import { AttachmentTools } from './tools/attachment.js';
 import { Config } from './config.js';
 import { VERSION } from './version.js';
+import { logger } from './logger.js';
 import {
   MESSAGE_ADDITIONAL_FIELDS,
   FOLDER_ADDITIONAL_FIELDS,
@@ -21,19 +22,18 @@ import type {
 } from './utils/types.js';
 
 export function createServer(config: Config): McpServer {
-  console.error(`[Server] Creating MCP server...`);
+  logger.debug(`[Server] Creating MCP server...`);
   const server = new McpServer({
     name: 'exchange-ews-mcp',
     version: VERSION,
   });
 
-  console.error(`[Server] Creating SoapClient with auth: ${config.ewsAuthType}`);
   const client = new SoapClient(config);
   const resolver = new FolderResolver(client);
   const folderTools = new FolderTools(client, resolver);
   const messageTools = new MessageTools(client, resolver);
   const attachmentTools = new AttachmentTools(client);
-  console.error(`[Server] All tools initialized`);
+  logger.debug(`[Server] All tools initialized`);
 
   // ─── Folder Tools ───────────────────────────────────────────────────
 

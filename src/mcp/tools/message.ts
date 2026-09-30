@@ -33,6 +33,7 @@ import type {
   Importance,
   SortBy,
 } from '../utils/types.js';
+import { logger } from '../logger.js';
 
 export class MessageTools {
   constructor(
@@ -102,12 +103,11 @@ export class MessageTools {
       return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     }
     
-    console.error(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
-    console.error(`[MessageTools] Requested fields:`, fieldsToRequest);
+    logger.debug(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
+    logger.debug(`[MessageTools] Requested fields:`, fieldsToRequest);
 
     // Stage 2: GetItems - fetch full details for all messages
     const getSoapBody = buildGetItems(messageIds, fieldsToRequest);
-    console.error(`[MessageTools] GetItems SOAP body:\n${getSoapBody}`);
     const getResponse = await this.client.send(getSoapBody, SOAP_ACTIONS.GetItem);
     const getParsed = parseSoapResponse(getResponse);
     
@@ -151,9 +151,8 @@ export class MessageTools {
         if (message.folder_id) {
           try {
             message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
-            console.error(`[MessageTools] Resolved path: ${message.path} from folder_id: ${message.folder_id}`);
           } catch (err) {
-            console.error(`[MessageTools] Failed to resolve folder path for message ${message.id}:`, err);
+            logger.error(`[MessageTools] Failed to resolve folder path for message ${message.id}:`, err);
           }
         }
       }
@@ -206,9 +205,8 @@ export class MessageTools {
     if (requestedFields.includes('path') && message.folder_id) {
       try {
         message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
-        console.error(`[MessageTools] Resolved path: ${message.path} from folder_id: ${message.folder_id}`);
       } catch (err) {
-        console.error(`[MessageTools] Failed to resolve folder path:`, err);
+        logger.error(`[MessageTools] Failed to resolve folder path:`, err);
       }
     }
     

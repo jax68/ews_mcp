@@ -5,6 +5,7 @@ import type {
   Recipient,
   AttachmentMeta,
 } from '../utils/types.js';
+import { logger } from '../logger.js';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -42,19 +43,16 @@ export function parseSoapResponse(xml: string): any {
  * Extract the response message from a SOAP envelope.
  */
 export function extractResponseMessage(parsed: any, operationName: string): any {
-  console.error(`[Parser] extractResponseMessage called with operationName: ${operationName}`);
-  console.error(`[Parser] Top-level keys:`, Object.keys(parsed || {}));
-  
   // Exchange uses s: prefix
   const envelope = parsed?.['s:Envelope'];
   if (!envelope) {
-    console.error(`[Parser] Available top-level keys:`, Object.keys(parsed || {}));
+    logger.error(`[Parser] No s:Envelope found`);
     throw new Error('Invalid SOAP response: no s:Envelope');
   }
 
   const body = envelope?.['s:Body'];
   if (!body) {
-    console.error(`[Parser] Available envelope keys:`, Object.keys(envelope));
+    logger.error(`[Parser] No s:Body found`);
     throw new Error('Invalid SOAP response: no s:Body');
   }
 
@@ -62,34 +60,26 @@ export function extractResponseMessage(parsed: any, operationName: string): any 
   const responseKey = `m:${operationName}Response`;
   const response = body[responseKey];
   if (!response) {
-    console.error(`[Parser] Available body keys:`, Object.keys(body));
+    logger.error(`[Parser] No ${responseKey} found`);
     throw new Error(`Invalid SOAP response: no ${responseKey}`);
   }
 
-  console.error(`[Parser] Found ${responseKey}`);
-
   const responseMessages = response['m:ResponseMessages'];
   if (!responseMessages) {
-    console.error(`[Parser] Available response keys:`, Object.keys(response));
+    logger.error(`[Parser] No ResponseMessages found`);
     throw new Error('No ResponseMessages in response');
   }
-
-  console.error(`[Parser] Found m:ResponseMessages, keys:`, Object.keys(responseMessages));
 
   // Find the first response message
   const messageKey = Object.keys(responseMessages).find(k => k.endsWith('ResponseMessage'));
   if (!messageKey) {
-    console.error(`[Parser] No key ending with ResponseMessage found`);
+    logger.error(`[Parser] No ResponseMessage found`);
     throw new Error('No ResponseMessage found');
   }
-
-  console.error(`[Parser] Found message key: ${messageKey}`);
 
   const message = responseMessages[messageKey];
   const msgArray = Array.isArray(message) ? message : [message];
   const firstMsg = msgArray[0];
-
-  console.error(`[Parser] firstMsg keys:`, Object.keys(firstMsg || {}));
 
   if (firstMsg?.['@_ResponseClass'] === 'Error') {
     const errorMsg = firstMsg['m:MessageText'] || 'Unknown EWS error';
@@ -198,8 +188,8 @@ export function parseFolderInfo(folder: any, path: string, requestedFields: stri
  * Parse message info from EWS response.
  */
 export function parseMessageInfo(item: any, requestedFields: string[], fullAddresses: boolean = false): MessageSummary {
-  console.error(`[Parser] parseMessageInfo called with requestedFields:`, requestedFields);
-  console.error(`[Parser] Item keys:`, Object.keys(item || {}));
+  logger.debug(`[Parser] parseMessageInfo called with requestedFields:`, requestedFields);
+  logger.debug(`[Parser] Item keys:`, Object.keys(item || {}));
 
   const msg: MessageSummary = {
     id: item['t:ItemId']?.['@_Id'] || '',
@@ -216,51 +206,39 @@ export function parseMessageInfo(item: any, requestedFields: string[], fullAddre
       : parseRecipient(item['t:From']['t:Mailbox']);
   }
   if (requestedFields.includes('to')) {
-    console.error(`[Parser] Looking for 'to' field`);
-    console.error(`[Parser] item['t:ToRecipients']:`, item['t:ToRecipients']);
     if (item['t:ToRecipients']) {
       msg.to = fullAddresses
         ? parseRecipientsObject(item['t:ToRecipients'])
         : parseRecipients(item['t:ToRecipients']);
-      console.error(`[Parser] Parsed to:`, msg.to);
     } else {
-      console.error(`[Parser] WARNING: 'to' requested but t:ToRecipients not found in response`);
+      logger.debug(`[Parser] WARNING: 'to' requested but t:ToRecipients not found in response`);
     }
   }
   if (requestedFields.includes('cc')) {
-    console.error(`[Parser] Looking for 'cc' field`);
-    console.error(`[Parser] item['t:CcRecipients']:`, item['t:CcRecipients']);
     if (item['t:CcRecipients']) {
       msg.cc = fullAddresses
         ? parseRecipientsObject(item['t:CcRecipients'])
         : parseRecipients(item['t:CcRecipients']);
-      console.error(`[Parser] Parsed cc:`, msg.cc);
     } else {
-      console.error(`[Parser] WARNING: 'cc' requested but t:CcRecipients not found in response`);
+      logger.debug(`[Parser] WARNING: 'cc' requested but t:CcRecipients not found in response`);
     }
   }
   if (requestedFields.includes('bcc')) {
-    console.error(`[Parser] Looking for 'bcc' field`);
-    console.error(`[Parser] item['t:BccRecipients']:`, item['t:BccRecipients']);
     if (item['t:BccRecipients']) {
       msg.bcc = fullAddresses
         ? parseRecipientsObject(item['t:BccRecipients'])
         : parseRecipients(item['t:BccRecipients']);
-      console.error(`[Parser] Parsed bcc:`, msg.bcc);
     } else {
-      console.error(`[Parser] WARNING: 'bcc' requested but t:BccRecipients not found in response`);
+      logger.debug(`[Parser] WARNING: 'bcc' requested but t:BccRecipients not found in response`);
     }
   }
   if (requestedFields.includes('reply_to')) {
-    console.error(`[Parser] Looking for 'reply_to' field`);
-    console.error(`[Parser] item['t:ReplyTo']:`, item['t:ReplyTo']);
     if (item['t:ReplyTo']) {
       msg.reply_to = fullAddresses
         ? parseRecipientsObject(item['t:ReplyTo'])
         : parseRecipients(item['t:ReplyTo']);
-      console.error(`[Parser] Parsed reply_to:`, msg.reply_to);
     } else {
-      console.error(`[Parser] WARNING: 'reply_to' requested but t:ReplyTo not found in response`);
+      logger.debug(`[Parser] WARNING: 'reply_to' requested but t:ReplyTo not found in response`);
     }
   }
   if (requestedFields.includes('date') && item['t:DateTimeReceived']) {
@@ -291,11 +269,8 @@ export function parseMessageInfo(item: any, requestedFields: string[], fullAddre
     msg.has_attachments = item['t:HasAttachments'] === 'true' || item['t:HasAttachments'] === true;
   }
   if (requestedFields.includes('attachments')) {
-    console.error(`[Parser] Looking for 'attachments' field`);
-    console.error(`[Parser] item['t:Attachments']:`, item['t:Attachments']);
     if (item['t:Attachments']) {
       msg.attachments = parseAttachments(item['t:Attachments']);
-      console.error(`[Parser] Parsed attachments:`, msg.attachments);
     }
   }
   if (requestedFields.includes('size') && item['t:Size'] !== undefined) {
@@ -363,28 +338,20 @@ function parseAttachments(attachments: any): AttachmentMeta[] {
  * Parse folders from FindFolder response.
  */
 export function parseFolders(responseMessage: any, parentPath: string = '', requestedFields: string[] = []): FolderInfo[] {
-  console.error(`[Parser] parseFolders called`);
-  console.error(`[Parser] responseMessage keys:`, Object.keys(responseMessage || {}));
-
   const rootFolder = responseMessage['m:RootFolder'];
   if (!rootFolder) {
-    console.error(`[Parser] No m:RootFolder found in responseMessage`);
+    logger.error(`[Parser] No m:RootFolder found in responseMessage`);
     return [];
   }
-
-  console.error(`[Parser] Found m:RootFolder, keys:`, Object.keys(rootFolder));
 
   const folders = rootFolder['t:Folders']?.['t:Folder'];
   if (!folders) {
-    console.error(`[Parser] No t:Folders found in rootFolder`);
+    logger.error(`[Parser] No t:Folders found in rootFolder`);
     return [];
   }
 
-  console.error(`[Parser] Found t:Folders`);
-
   const arr = Array.isArray(folders) ? folders : [folders];
-  console.error(`[Parser] Found ${arr.length} folder(s)`);
-
+  logger.debug(`[Parser] Found ${arr.length} folder(s)`);
   return arr.map(f => {
     const name = f['t:DisplayName'] || '';
     // Build path from parent path + current folder name
@@ -439,13 +406,13 @@ export function parseGetItemResponse(responseMessage: any, requestedFields: stri
 export function parseGetItemsResponse(responseMessage: any, requestedFields: string[], fullAddresses: boolean = false): MessageSummary[] {
   const items = responseMessage['m:Items'];
   if (!items) {
-    console.error('[Parser] No m:Items in GetItemResponseMessage');
+    logger.error('[Parser] No m:Items in GetItemResponseMessage');
     return [];
   }
 
   const message = items['t:Message'];
   if (!message) {
-    console.error('[Parser] No t:Message in m:Items');
+    logger.error('[Parser] No t:Message in m:Items');
     return [];
   }
 
