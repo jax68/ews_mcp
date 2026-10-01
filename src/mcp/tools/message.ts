@@ -271,8 +271,7 @@ export class MessageTools {
     bcc?: string[];
     is_read?: boolean;
     mailbox?: string;
-  }): Promise<{ old_message_id: string; new_message_id: string }> {
-    const oldId = args.message_id;
+  }): Promise<{ success: boolean }> {
     const soapBody = buildUpdateItem(args.message_id, {
       subject: args.subject,
       body: args.body,
@@ -284,10 +283,9 @@ export class MessageTools {
     });
     const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
     const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'UpdateItem');
-    const newId = parseUpdatedItemId(msg) || oldId;
+    extractResponseMessage(parsed, 'UpdateItem');
 
-    return { old_message_id: oldId, new_message_id: newId };
+    return { success: true };
   }
 
   async deleteMessage(args: {
@@ -308,7 +306,7 @@ export class MessageTools {
     message_id: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ old_message_id: string; new_message_id: string }> {
+  }): Promise<{ success: boolean; new_message_id?: string }> {
     const oldId = args.message_id;
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveItem(args.message_id, destId);
@@ -317,14 +315,17 @@ export class MessageTools {
     const msg = extractResponseMessage(parsed, 'MoveItem');
     const newId = parseMovedItemId(msg);
 
-    return { old_message_id: oldId, new_message_id: newId };
+    if (newId && newId !== oldId) {
+      return { success: true, new_message_id: newId };
+    }
+    return { success: true };
   }
 
   async copyMessage(args: {
     message_id: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ old_message_id: string; new_message_id: string }> {
+  }): Promise<{ success: boolean; new_message_id?: string }> {
     const oldId = args.message_id;
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyItem(args.message_id, destId);
@@ -333,7 +334,10 @@ export class MessageTools {
     const msg = extractResponseMessage(parsed, 'CopyItem');
     const newId = parseMovedItemId(msg);
 
-    return { old_message_id: oldId, new_message_id: newId };
+    if (newId && newId !== oldId) {
+      return { success: true, new_message_id: newId };
+    }
+    return { success: true };
   }
 
   async markAsJunk(args: {
