@@ -306,7 +306,7 @@ export class MessageTools {
     message_id: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_message_id?: string }> {
+  }): Promise<{ success: boolean; old_message_id?: string; new_message_id?: string }> {
     const oldId = args.message_id;
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveItem(args.message_id, destId);
@@ -316,7 +316,7 @@ export class MessageTools {
     const newId = parseMovedItemId(msg);
 
     if (newId && newId !== oldId) {
-      return { success: true, new_message_id: newId };
+      return { success: true, old_message_id: oldId, new_message_id: newId };
     }
     return { success: true };
   }
@@ -325,7 +325,7 @@ export class MessageTools {
     message_id: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_message_id?: string }> {
+  }): Promise<{ success: boolean; old_message_id?: string; new_message_id?: string }> {
     const oldId = args.message_id;
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyItem(args.message_id, destId);
@@ -335,7 +335,7 @@ export class MessageTools {
     const newId = parseMovedItemId(msg);
 
     if (newId && newId !== oldId) {
-      return { success: true, new_message_id: newId };
+      return { success: true, old_message_id: oldId, new_message_id: newId };
     }
     return { success: true };
   }
