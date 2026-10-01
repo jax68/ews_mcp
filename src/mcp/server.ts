@@ -302,7 +302,7 @@ export function createServer(config: Config): McpServer {
         const result = await messageTools.deleteMessage(args);
         return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -318,9 +318,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.moveMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -336,9 +336,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.copyMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -355,9 +355,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.markAsJunk(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -374,9 +374,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.getAttachment(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -396,9 +396,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.createAttachment(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -413,9 +413,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.deleteAttachment(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
