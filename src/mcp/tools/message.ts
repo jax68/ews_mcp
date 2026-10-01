@@ -19,6 +19,7 @@ import {
   parseGetItemsResponse,
   parseCreatedItemIds,
   parseMovedItemId,
+  parseUpdatedItemId,
 } from '../ews/soap-parser.js';
 import { IMPORTANCE_MAP, SOAP_ACTIONS } from '../ews/types.js';
 import {
@@ -305,7 +306,8 @@ export class MessageTools {
     message_id: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_message_id: string }> {
+  }): Promise<{ success: boolean; new_message_id?: string }> {
+    const oldId = args.message_id;
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveItem(args.message_id, destId);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
@@ -313,14 +315,18 @@ export class MessageTools {
     const msg = extractResponseMessage(parsed, 'MoveItem');
     const newId = parseMovedItemId(msg);
 
-    return { success: true, new_message_id: newId };
+    if (newId && newId !== oldId) {
+      return { success: true, new_message_id: newId };
+    }
+    return { success: true };
   }
 
   async copyMessage(args: {
     message_id: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_message_id: string }> {
+  }): Promise<{ success: boolean; new_message_id?: string }> {
+    const oldId = args.message_id;
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyItem(args.message_id, destId);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
@@ -328,7 +334,10 @@ export class MessageTools {
     const msg = extractResponseMessage(parsed, 'CopyItem');
     const newId = parseMovedItemId(msg);
 
-    return { success: true, new_message_id: newId };
+    if (newId && newId !== oldId) {
+      return { success: true, new_message_id: newId };
+    }
+    return { success: true };
   }
 
   async markAsJunk(args: {

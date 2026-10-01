@@ -500,6 +500,20 @@ export function parseMovedItemId(responseMessage: any): string {
 }
 
 /**
+ * Parse updated item ID from UpdateItem response.
+ */
+export function parseUpdatedItemId(responseMessage: any): string {
+  const items = responseMessage['m:Items'];
+  if (!items) return '';
+
+  const message = items['t:Message'];
+  if (!message) return '';
+
+  const arr = Array.isArray(message) ? message : [message];
+  return arr[0]?.['t:ItemId']?.['@_Id'] || '';
+}
+
+/**
  * Parse moved/copied folder ID from MoveFolder/CopyFolder response.
  */
 export function parseMovedFolderId(responseMessage: any): string {
