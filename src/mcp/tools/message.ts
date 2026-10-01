@@ -169,10 +169,10 @@ export class MessageTools {
     }
 
     return {
-      messages,
       total_count: totalCount,
       returned_count: messages.length,
       next_offset: nextOffset,
+      messages,
     };
   }
 

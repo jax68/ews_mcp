@@ -44,9 +44,9 @@ export class FolderTools {
     const children = await this.resolver.listChildren(parentPath, args.mailbox, additionalFields, recursive);
 
     return {
-      folders: children,
       total_count: children.length,
       returned_count: children.length,
+      folders: children,
     };
   }
 
