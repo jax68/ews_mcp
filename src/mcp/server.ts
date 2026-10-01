@@ -21,6 +21,35 @@ import type {
   SortBy,
 } from './utils/types.js';
 
+// Helper functions for consistent response formatting
+type ToolResponse = {
+  content: Array<{ type: 'text'; text: string }>;
+  isError?: boolean;
+};
+
+function successResponse(data: any): ToolResponse {
+  return {
+    content: [{ type: 'text', text: JSON.stringify({ ok: true, ...data }, null, 2) }]
+  };
+}
+
+function errorResponse(error: any): ToolResponse {
+  let message: string;
+  
+  if (error instanceof z.ZodError) {
+    message = error.issues.map((issue: any) => {
+      const path = issue.path.length > 0 ? issue.path.join('.') + ': ' : '';
+      return `${path}${issue.message}`;
+    }).join('; ');
+  } else {
+    message = error.message || String(error);
+  }
+  
+  return {
+    content: [{ type: 'text', text: JSON.stringify({ ok: false, error: message }, null, 2) }]
+  };
+}
+
 export function createServer(config: Config): McpServer {
   logger.debug(`[Server] Creating MCP server...`);
   const server = new McpServer({
@@ -49,9 +78,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.listFolders(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -66,9 +95,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.createFolder(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -84,9 +113,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.renameFolder(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -102,9 +131,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.deleteFolder(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -121,9 +150,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.emptyFolder(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -139,9 +168,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.moveFolder(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -157,9 +186,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await folderTools.copyFolder(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -185,9 +214,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.searchMessages(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -205,9 +234,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.getMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -229,9 +258,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.sendMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -253,9 +282,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.updateMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -271,9 +300,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.deleteMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -289,9 +318,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.moveMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -307,9 +336,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.copyMessage(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -326,9 +355,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await messageTools.markAsJunk(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -345,9 +374,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.getAttachment(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -367,9 +396,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.createAttachment(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
@@ -384,9 +413,9 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.deleteAttachment(args);
-        return { content: [{ type: 'text', text: JSON.stringify(result, null, 2) }] };
+        return successResponse(result);
       } catch (e: any) {
-        return { content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true };
+        return errorResponse(e);
       }
     }
   );
