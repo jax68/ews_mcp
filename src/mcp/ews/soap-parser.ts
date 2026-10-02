@@ -526,3 +526,52 @@ export function parseMovedFolderId(responseMessage: any): string {
   const arr = Array.isArray(folder) ? folder : [folder];
   return arr[0]?.['t:FolderId']?.['@_Id'] || '';
 }
+
+/**
+ * Parse category list from GetUserConfiguration response.
+ */
+export function parseCategoryList(responseMessage: any): Array<{ name: string; color: string; guid: string }> {
+  const userConfig = responseMessage['m:UserConfiguration'];
+  if (!userConfig) return [];
+
+  const xmlDataBase64 = userConfig['m:XmlData'];
+  if (!xmlDataBase64) return [];
+
+  try {
+    const xmlData = Buffer.from(xmlDataBase64, 'base64').toString('utf8');
+    const parsed = parser.parse(xmlData);
+    
+    const categoryList = parsed?.['CategoryList']?.['Category'];
+    if (!categoryList) return [];
+
+    const categories = Array.isArray(categoryList) ? categoryList : [categoryList];
+    return categories.map((cat: any) => ({
+      name: cat['@_Name'] || '',
+      color: cat['@_Color'] || 'None',
+      guid: cat['@_Guid'] || '',
+    }));
+  } catch (error) {
+    logger.error('[Parser] Failed to parse category list:', error);
+    return [];
+  }
+}
+
+/**
+ * Build category list XML for SetUserConfiguration.
+ */
+export function buildCategoryListXml(categories: Array<{ name: string; color: string; guid: string }>): string {
+  const escapeXml = (str: string): string => {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  };
+
+  const categoryXml = categories
+    .map(cat => `<Category Name="${escapeXml(cat.name)}" Color="${escapeXml(cat.color)}" Renamed="false" Guid="${escapeXml(cat.guid)}"/>`)
+    .join('');
+  
+  return `<CategoryList>${categoryXml}</CategoryList>`;
+}

@@ -5,6 +5,7 @@ import { FolderResolver } from './ews/folder-resolver.js';
 import { FolderTools } from './tools/folder.js';
 import { MessageTools } from './tools/message.js';
 import { AttachmentTools } from './tools/attachment.js';
+import { CategoryTools } from './tools/category.js';
 import { Config } from './config.js';
 import { VERSION } from './version.js';
 import { logger } from './logger.js';
@@ -64,6 +65,7 @@ export function createServer(config: Config): McpServer {
   const resolver = new FolderResolver(client);
   const folderTools = new FolderTools(client, resolver);
   const messageTools = new MessageTools(client, resolver);
+  const categoryTools = new CategoryTools(client);
   const attachmentTools = new AttachmentTools(client);
   logger.debug(`[Server] All tools initialized`);
 
@@ -417,6 +419,53 @@ export function createServer(config: Config): McpServer {
     async (args) => {
       try {
         const result = await attachmentTools.deleteAttachment(args);
+        return successResponse(result);
+      } catch (e: any) {
+        return errorResponse(e);
+      }
+    }
+  );
+
+  // ─── Category Tools ───────────────────────────────────────────────
+
+  server.tool(
+    'manage_categories',
+    'Manage master category list: list, add, remove, rename, or change color of categories.',
+    {
+      action: z.enum(['list', 'add', 'remove', 'rename', 'change_color']).describe('Action to perform'),
+      category_name: z.string().optional().describe('Category name (required for add, remove, rename, change_color)'),
+      new_name: z.string().optional().describe('New name for category (required for rename)'),
+      color: z.enum(['None', 'Red', 'Orange', 'Brown', 'Yellow', 'Green', 'Teal', 'Olive', 'Blue', 'Purple', 'Cranberry', 'Steel', 'DarkSteel', 'Gray', 'DarkGray', 'Black', 'DarkRed', 'DarkOrange', 'DarkBrown', 'DarkYellow', 'DarkGreen', 'DarkTeal', 'DarkOlive', 'DarkBlue', 'DarkPurple', 'DarkCranberry']).optional().describe('Category color (required for add, change_color)'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
+    },
+    async (args) => {
+      try {
+        if (args.action === 'list') {
+          const result = await categoryTools.listCategories(args.mailbox);
+          return successResponse(result);
+        } else {
+          const result = await categoryTools.manageCategories(args as any);
+          return successResponse(result);
+        }
+      } catch (e: any) {
+        return errorResponse(e);
+      }
+    }
+  );
+
+  server.tool(
+    'set_messages_categories',
+    'Set categories for one or more messages. Can add, remove, or replace categories. Optionally auto-create missing categories in master list.',
+    {
+      ids: z.array(z.string()).describe('Message IDs'),
+      categories: z.array(z.string()).describe('Category names'),
+      mode: z.enum(['replace', 'add', 'remove']).default('replace').describe('How to apply categories: replace (set exactly these), add (add to existing), remove (remove from existing)'),
+      auto_create: z.boolean().default(false).describe('Auto-create missing categories in master list'),
+      mailbox: z.string().optional().describe('Target mailbox email address'),
+    },
+    async (args) => {
+      try {
+        const result = await messageTools.setMessagesCategories(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
