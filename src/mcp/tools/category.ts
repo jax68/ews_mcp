@@ -42,21 +42,25 @@ export class CategoryTools {
     logger.debug(`[CategoryTools] listCategories called`);
     
     try {
+      logger.debug(`[CategoryTools] Step 1: Building SOAP request`);
       const soapBody = buildGetUserConfiguration(mailbox);
-      logger.debug(`[CategoryTools] SOAP request built`);
+      logger.debug(`[CategoryTools] Step 2: SOAP request built, sending to EWS`);
       
       const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
-      logger.debug(`[CategoryTools] Response received, length: ${response.length}`);
+      logger.debug(`[CategoryTools] Step 3: Response received, length: ${response.length}`);
       
+      logger.debug(`[CategoryTools] Step 4: Parsing SOAP response`);
       const parsed = parseSoapResponse(response);
-      logger.debug(`[CategoryTools] Parsed response keys: ${Object.keys(parsed).join(', ')}`);
+      logger.debug(`[CategoryTools] Step 5: Parsed response, keys: ${Object.keys(parsed).join(', ')}`);
       
+      logger.debug(`[CategoryTools] Step 6: Extracting response message`);
       const msg = extractResponseMessage(parsed, 'GetUserConfiguration');
-      logger.debug(`[CategoryTools] Extracted message keys: ${Object.keys(msg).join(', ')}`);
-      logger.debug(`[CategoryTools] Message content: ${JSON.stringify(msg).substring(0, 500)}`);
+      logger.debug(`[CategoryTools] Step 7: Extracted message, keys: ${Object.keys(msg).join(', ')}`);
+      logger.debug(`[CategoryTools] Step 8: Message content (first 500 chars): ${JSON.stringify(msg).substring(0, 500)}`);
       
+      logger.debug(`[CategoryTools] Step 9: Parsing category list`);
       const categories = parseCategoryList(msg);
-      logger.debug(`[CategoryTools] Parsed ${categories.length} categories`);
+      logger.debug(`[CategoryTools] Step 10: Parsed ${categories.length} categories`);
 
       // Map color codes to names
       const colorMap: Record<number, string> = {
@@ -95,13 +99,17 @@ export class CategoryTools {
 
       return { categories: categoriesWithNames };
     } catch (error: any) {
-      logger.error(`[CategoryTools] Error: ${error.message}`);
-      logger.error(`[CategoryTools] Stack: ${error.stack}`);
+      logger.error(`[CategoryTools] EXCEPTION CAUGHT: ${error.message}`);
+      logger.error(`[CategoryTools] Error stack: ${error.stack}`);
+      logger.error(`[CategoryTools] Error name: ${error.name}`);
+      
       // If CategoryList doesn't exist, return empty list
       if (error.message?.includes('ErrorItemNotFound') || error.message?.includes('not found in the store')) {
         logger.debug(`[CategoryTools] CategoryList not found, returning empty list`);
         return { categories: [] };
       }
+      
+      logger.error(`[CategoryTools] Re-throwing error`);
       throw error;
     }
   }

@@ -43,39 +43,46 @@ export function parseSoapResponse(xml: string): any {
  * Extract the response message from a SOAP envelope.
  */
 export function extractResponseMessage(parsed: any, operationName: string): any {
+  logger.debug(`[Parser] extractResponseMessage called for ${operationName}`);
+  
   // Exchange uses s: prefix
   const envelope = parsed?.['s:Envelope'];
   if (!envelope) {
     logger.error(`[Parser] No s:Envelope found`);
     throw new Error('Invalid SOAP response: no s:Envelope');
   }
+  logger.debug(`[Parser] Found s:Envelope`);
 
   const body = envelope?.['s:Body'];
   if (!body) {
     logger.error(`[Parser] No s:Body found`);
     throw new Error('Invalid SOAP response: no s:Body');
   }
+  logger.debug(`[Parser] Found s:Body`);
 
   // Response uses m: prefix
   const responseKey = `m:${operationName}Response`;
   const response = body[responseKey];
   if (!response) {
-    logger.error(`[Parser] No ${responseKey} found`);
+    logger.error(`[Parser] No ${responseKey} found, available keys: ${Object.keys(body).join(', ')}`);
     throw new Error(`Invalid SOAP response: no ${responseKey}`);
   }
+  logger.debug(`[Parser] Found ${responseKey}`);
 
   const responseMessages = response['m:ResponseMessages'];
   if (!responseMessages) {
-    logger.error(`[Parser] No ResponseMessages found`);
+    logger.error(`[Parser] No ResponseMessages found, available keys: ${Object.keys(response).join(', ')}`);
     throw new Error('No ResponseMessages in response');
   }
+  logger.debug(`[Parser] Found m:ResponseMessages`);
 
   // Find the first response message
   const messageKey = Object.keys(responseMessages).find(k => k.endsWith('ResponseMessage'));
   if (!messageKey) {
-    logger.error(`[Parser] No ResponseMessage found`);
+    logger.error(`[Parser] No ResponseMessage found, available keys: ${Object.keys(responseMessages).join(', ')}`);
     throw new Error('No ResponseMessage found');
   }
+  logger.debug(`[Parser] Found message key: ${messageKey}`);
 
   const message = responseMessages[messageKey];
   const msgArray = Array.isArray(message) ? message : [message];
@@ -87,6 +94,7 @@ export function extractResponseMessage(parsed: any, operationName: string): any 
     throw new Error(`EWS Error: ${errorCode} - ${errorMsg}`);
   }
 
+  logger.debug(`[Parser] Returning firstMsg with keys: ${Object.keys(firstMsg).join(', ')}`);
   return firstMsg;
 }
 
