@@ -521,12 +521,12 @@ export function buildDeleteAttachment(attachmentIds: string[]): string {
 
 export function buildGetUserConfiguration(mailbox?: string): string {
   const folderIdRef = mailbox 
-    ? `<t:DistinguishedFolderId Id="msgfolderroot">
+    ? `<t:DistinguishedFolderId Id="calendar">
         <t:Mailbox>
           <t:EmailAddress>${escapeXml(mailbox)}</t:EmailAddress>
         </t:Mailbox>
       </t:DistinguishedFolderId>`
-    : `<t:DistinguishedFolderId Id="msgfolderroot"/>`;
+    : `<t:DistinguishedFolderId Id="calendar"/>`;
 
   return `<m:GetUserConfiguration>
     <m:UserConfigurationName Name="CategoryList">
@@ -538,12 +538,12 @@ export function buildGetUserConfiguration(mailbox?: string): string {
 
 export function buildSetUserConfiguration(xmlData: string, mailbox?: string): string {
   const folderIdRef = mailbox 
-    ? `<t:DistinguishedFolderId Id="msgfolderroot">
+    ? `<t:DistinguishedFolderId Id="calendar">
         <t:Mailbox>
           <t:EmailAddress>${escapeXml(mailbox)}</t:EmailAddress>
         </t:Mailbox>
       </t:DistinguishedFolderId>`
-    : `<t:DistinguishedFolderId Id="msgfolderroot"/>`;
+    : `<t:DistinguishedFolderId Id="calendar"/>`;
 
   return `<m:SetUserConfiguration>
     <m:UserConfiguration>
