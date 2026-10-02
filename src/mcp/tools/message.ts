@@ -47,11 +47,12 @@ export class MessageTools {
     query?: string;
     additional_fields?: MessageAdditionalField[];
     full_addresses?: boolean;
-    max_results?: number;
+    body_type?: BodyType;
+    limit?: number;
     offset?: number;
     sort_by?: SortBy;
     mailbox?: string;
-  }): Promise<{ messages: MessageSummary[]; total_count: number; returned_count: number; next_offset: number | null }> {
+  }): Promise<{ total_count: number; returned_count: number; next_offset: number | null; messages: MessageSummary[] }> {
     const folderPath = args.folder || 'inbox';
     const folderId = await this.resolver.resolve(folderPath, args.mailbox);
     const requestedFields = args.additional_fields || SEARCH_MESSAGE_DEFAULT_FIELDS;
@@ -65,14 +66,14 @@ export class MessageTools {
       fieldsToRequest.push('folder_id');
     }
     
-    const maxResults = args.max_results || 50;
+    const limit = args.limit || 50;
     const offset = args.offset || 0;
 
     // Stage 1: FindItem - get message IDs only
     const findSoapBody = buildFindItem(
       folderId,
       fieldsToRequest,
-      maxResults,
+      limit,
       offset,
       args.query,
       args.sort_by
@@ -107,8 +108,21 @@ export class MessageTools {
     logger.debug(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
     logger.debug(`[MessageTools] Requested fields:`, fieldsToRequest);
 
+    // Optimization: if no additional fields requested, skip GetItems stage
+    if (requestedFields.length === 0) {
+      logger.debug(`[MessageTools] No additional fields requested, returning IDs only`);
+      const messages = messageIds.map(id => ({ id, subject: '' }));
+      return {
+        total_count: totalCount,
+        returned_count: messages.length,
+        next_offset: nextOffset,
+        messages,
+      };
+    }
+
     // Stage 2: GetItems - fetch full details for all messages
-    const getSoapBody = buildGetItems(messageIds, fieldsToRequest);
+    const bodyType = args.body_type || 'text';
+    const getSoapBody = buildGetItems(messageIds, fieldsToRequest, bodyType);
     const getResponse = await this.client.send(getSoapBody, SOAP_ACTIONS.GetItem);
     const getParsed = parseSoapResponse(getResponse);
     
@@ -177,13 +191,13 @@ export class MessageTools {
     };
   }
 
-  async getMessage(args: {
-    message_id: string;
+  async getMessages(args: {
+    ids: string[];
     additional_fields?: MessageAdditionalField[];
     full_addresses?: boolean;
     body_type?: BodyType;
     mailbox?: string;
-  }): Promise<MessageSummary> {
+  }): Promise<{ messages: MessageSummary[] }> {
     const requestedFields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const fullAddresses = args.full_addresses || false;
     
@@ -196,32 +210,68 @@ export class MessageTools {
     }
     
     const bodyType = args.body_type || 'text';
-    const soapBody = buildGetItem(args.message_id, fieldsToRequest, bodyType);
+    const soapBody = buildGetItems(args.ids, fieldsToRequest, bodyType);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'GetItem');
-    const message = parseGetItemResponse(msg, fieldsToRequest, fullAddresses);
     
-    // Resolve folder path if requested
-    if (requestedFields.includes('path') && message.folder_id) {
-      try {
-        message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
-      } catch (err) {
-        logger.error(`[MessageTools] Failed to resolve folder path:`, err);
+    // GetItem returns ResponseMessages with multiple GetItemResponseMessage
+    const envelope = parsed['s:Envelope'];
+    if (!envelope) {
+      return { messages: [] };
+    }
+    
+    const body = envelope['s:Body'];
+    if (!body) {
+      return { messages: [] };
+    }
+    
+    const getItemResponse = body['m:GetItemResponse'];
+    if (!getItemResponse) {
+      return { messages: [] };
+    }
+    
+    const responseMessages = getItemResponse['m:ResponseMessages'];
+    if (!responseMessages) {
+      return { messages: [] };
+    }
+    
+    const messages: MessageSummary[] = [];
+    const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
+    const responseMsgArray = Array.isArray(getItemResponseMessages) 
+      ? getItemResponseMessages 
+      : [getItemResponseMessages];
+    
+    for (const respMsg of responseMsgArray) {
+      if (respMsg['@_ResponseClass'] === 'Success') {
+        const parsedMessages = parseGetItemsResponse(respMsg, fieldsToRequest, fullAddresses);
+        messages.push(...parsedMessages);
       }
     }
-    
-    // Remove folder_id from response if it wasn't explicitly requested
-    if (!requestedFields.includes('folder_id')) {
-      delete message.folder_id;
+
+    // Resolve folder paths for all messages if requested
+    if (requestedFields.includes('path')) {
+      for (const message of messages) {
+        if (message.folder_id) {
+          try {
+            message.path = await this.resolver.getFolderPath(message.folder_id, args.mailbox);
+          } catch (err) {
+            logger.error(`[MessageTools] Failed to resolve folder path for message ${message.id}:`, err);
+          }
+        }
+      }
     }
-    
-    // Remove path from response if it wasn't requested
-    if (!requestedFields.includes('path')) {
-      delete message.path;
+
+    // Remove folder_id and path from response if they weren't explicitly requested
+    for (const message of messages) {
+      if (!requestedFields.includes('folder_id')) {
+        delete message.folder_id;
+      }
+      if (!requestedFields.includes('path')) {
+        delete message.path;
+      }
     }
-    
-    return message;
+
+    return { messages };
   }
 
   async sendMessage(args: {
@@ -261,8 +311,8 @@ export class MessageTools {
     };
   }
 
-  async updateMessage(args: {
-    message_id: string;
+  async updateMessages(args: {
+    ids: string[];
     subject?: string;
     body?: string;
     body_type?: BodyType;
@@ -272,72 +322,86 @@ export class MessageTools {
     is_read?: boolean;
     mailbox?: string;
   }): Promise<{ success: boolean }> {
-    const soapBody = buildUpdateItem(args.message_id, {
-      subject: args.subject,
-      body: args.body,
-      bodyType: args.body_type,
-      to: args.to,
-      cc: args.cc,
-      bcc: args.bcc,
-      isRead: args.is_read,
-    });
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
-    const parsed = parseSoapResponse(response);
-    extractResponseMessage(parsed, 'UpdateItem');
+    // Process each message individually (EWS UpdateItem doesn't support batch)
+    for (const messageId of args.ids) {
+      const soapBody = buildUpdateItem(messageId, {
+        subject: args.subject,
+        body: args.body,
+        bodyType: args.body_type,
+        to: args.to,
+        cc: args.cc,
+        bcc: args.bcc,
+        isRead: args.is_read,
+      });
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
+      const parsed = parseSoapResponse(response);
+      extractResponseMessage(parsed, 'UpdateItem');
+    }
 
     return { success: true };
   }
 
-  async deleteMessage(args: {
-    message_id: string;
+  async deleteMessages(args: {
+    ids: string[];
     delete_type?: DeleteType;
     mailbox?: string;
   }): Promise<{ success: boolean }> {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
-    const soapBody = buildDeleteItem(args.message_id, deleteType);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
-    const parsed = parseSoapResponse(response);
-    extractResponseMessage(parsed, 'DeleteItem');
+    // Process each message individually (EWS DeleteItem supports batch but we keep it simple)
+    for (const messageId of args.ids) {
+      const soapBody = buildDeleteItem(messageId, deleteType);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
+      const parsed = parseSoapResponse(response);
+      extractResponseMessage(parsed, 'DeleteItem');
+    }
 
     return { success: true };
   }
 
-  async moveMessage(args: {
-    message_id: string;
+  async moveMessages(args: {
+    ids: string[];
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; old_message_id?: string; new_message_id?: string }> {
-    const oldId = args.message_id;
+  }): Promise<{ success: boolean; moved: Array<{ old_message_id: string; new_message_id: string }> }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
-    const soapBody = buildMoveItem(args.message_id, destId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
-    const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'MoveItem');
-    const newId = parseMovedItemId(msg);
+    const moved: Array<{ old_message_id: string; new_message_id: string }> = [];
+    
+    for (const oldId of args.ids) {
+      const soapBody = buildMoveItem(oldId, destId);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'MoveItem');
+      const newId = parseMovedItemId(msg);
 
-    if (newId && newId !== oldId) {
-      return { success: true, old_message_id: oldId, new_message_id: newId };
+      if (newId && newId !== oldId) {
+        moved.push({ old_message_id: oldId, new_message_id: newId });
+      }
     }
-    return { success: true };
+
+    return { success: true, moved };
   }
 
-  async copyMessage(args: {
-    message_id: string;
+  async copyMessages(args: {
+    ids: string[];
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; old_message_id?: string; new_message_id?: string }> {
-    const oldId = args.message_id;
+  }): Promise<{ success: boolean; copied: Array<{ old_message_id: string; new_message_id: string }> }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
-    const soapBody = buildCopyItem(args.message_id, destId);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
-    const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'CopyItem');
-    const newId = parseMovedItemId(msg);
+    const copied: Array<{ old_message_id: string; new_message_id: string }> = [];
+    
+    for (const oldId of args.ids) {
+      const soapBody = buildCopyItem(oldId, destId);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'CopyItem');
+      const newId = parseMovedItemId(msg);
 
-    if (newId && newId !== oldId) {
-      return { success: true, old_message_id: oldId, new_message_id: newId };
+      if (newId && newId !== oldId) {
+        copied.push({ old_message_id: oldId, new_message_id: newId });
+      }
     }
-    return { success: true };
+
+    return { success: true, copied };
   }
 
   async markAsJunk(args: {

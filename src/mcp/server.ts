@@ -203,7 +203,8 @@ export function createServer(config: Config): McpServer {
       query: z.string().optional().describe('AQS query string (e.g. "from:john subject:report")'),
       additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]. Use "path" to get folder path.'),
       full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
-      max_results: z.number().optional().describe('Maximum results to return. Default: 50'),
+      body_type: z.enum(['text', 'html']).optional().describe('Body format to request. Default: text'),
+      limit: z.number().optional().describe('Maximum results to return. Default: 50'),
       offset: z.number().optional().describe('Offset for pagination. Use next_offset from previous response to get next page. Default: 0'),
       sort_by: z.object({
         field: z.enum(['date', 'subject', 'from', 'size']).describe('Field to sort by'),
@@ -222,10 +223,10 @@ export function createServer(config: Config): McpServer {
   );
 
   server.tool(
-    'get_message',
-    'Get a single message by its ID with full details.',
+    'get_messages',
+    'Get one or more messages by their IDs with full details.',
     {
-      message_id: z.string().describe('The unique message ID'),
+      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs'),
       additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]. Use "path" to get folder path.'),
       full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
       body_type: z.enum(['text', 'html']).optional().describe('Body format to request. Default: text'),
@@ -233,7 +234,7 @@ export function createServer(config: Config): McpServer {
     },
     async (args) => {
       try {
-        const result = await messageTools.getMessage(args);
+        const result = await messageTools.getMessages(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -266,10 +267,10 @@ export function createServer(config: Config): McpServer {
   );
 
   server.tool(
-    'update_message',
-    'Update an existing message (draft or sent). Only specified fields are updated.',
+    'update_messages',
+    'Update one or more existing messages (draft or sent). Only specified fields are updated.',
     {
-      message_id: z.string().describe('The message ID to update'),
+      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to update'),
       subject: z.string().optional().describe('New subject'),
       body: z.string().optional().describe('New body'),
       body_type: z.enum(['html', 'text']).optional().describe('Body format'),
@@ -281,7 +282,7 @@ export function createServer(config: Config): McpServer {
     },
     async (args) => {
       try {
-        const result = await messageTools.updateMessage(args);
+        const result = await messageTools.updateMessages(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -290,16 +291,16 @@ export function createServer(config: Config): McpServer {
   );
 
   server.tool(
-    'delete_message',
-    'Delete a message.',
+    'delete_messages',
+    'Delete one or more messages.',
     {
-      message_id: z.string().describe('The message ID to delete'),
+      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to delete'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.deleteMessage(args);
+        const result = await messageTools.deleteMessages(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -308,16 +309,16 @@ export function createServer(config: Config): McpServer {
   );
 
   server.tool(
-    'move_message',
-    'Move a message to a destination folder. Destination path is created recursively if it does not exist.',
+    'move_messages',
+    'Move one or more messages to a destination folder. Destination path is created recursively if it does not exist.',
     {
-      message_id: z.string().describe('The message ID to move'),
+      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to move'),
       destination: z.string().describe('Destination folder path (created if needed)'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.moveMessage(args);
+        const result = await messageTools.moveMessages(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -326,16 +327,16 @@ export function createServer(config: Config): McpServer {
   );
 
   server.tool(
-    'copy_message',
-    'Copy a message to a destination folder. Destination path is created recursively if it does not exist.',
+    'copy_messages',
+    'Copy one or more messages to a destination folder. Destination path is created recursively if it does not exist.',
     {
-      message_id: z.string().describe('The message ID to copy'),
+      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to copy'),
       destination: z.string().describe('Destination folder path (created if needed)'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.copyMessage(args);
+        const result = await messageTools.copyMessages(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
