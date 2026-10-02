@@ -16,8 +16,20 @@ import crypto from 'crypto';
 
 export interface Category {
   name: string;
-  color: string;
+  color: number; // 0=Red, 1=Orange, 3=Yellow, 4=Green, 7=Blue, 8=Purple, -1=None
+  colorName?: string; // Human-readable color name
   guid: string;
+  usageCount?: number;
+  lastSessionUsed?: number;
+  lastTimeUsed?: string;
+  lastTimeUsedNotes?: string;
+  lastTimeUsedJournal?: string;
+  lastTimeUsedContacts?: string;
+  lastTimeUsedTasks?: string;
+  lastTimeUsedCalendar?: string;
+  lastTimeUsedMail?: string;
+  keyboardShortcut?: number;
+  renameOnFirstUse?: number;
 }
 
 export class CategoryTools {
@@ -29,13 +41,57 @@ export class CategoryTools {
   async listCategories(mailbox?: string): Promise<{ categories: Category[] }> {
     logger.debug(`[CategoryTools] listCategories called`);
     
-    const soapBody = buildGetUserConfiguration(mailbox);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
-    const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'GetUserConfiguration');
-    const categories = parseCategoryList(msg);
+    try {
+      const soapBody = buildGetUserConfiguration(mailbox);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'GetUserConfiguration');
+      const categories = parseCategoryList(msg);
 
-    return { categories };
+      // Map color codes to names
+      const colorMap: Record<number, string> = {
+        0: 'Red',
+        1: 'Orange',
+        2: 'Peach',
+        3: 'Yellow',
+        4: 'Green',
+        5: 'Teal',
+        6: 'Olive',
+        7: 'Blue',
+        8: 'Purple',
+        9: 'Cranberry',
+        10: 'Steel',
+        11: 'DarkSteel',
+        12: 'Gray',
+        13: 'DarkGray',
+        14: 'Black',
+        15: 'DarkRed',
+        16: 'DarkOrange',
+        17: 'DarkBrown',
+        18: 'DarkYellow',
+        19: 'DarkGreen',
+        20: 'DarkTeal',
+        21: 'DarkOlive',
+        22: 'DarkBlue',
+        23: 'DarkPurple',
+        24: 'DarkCranberry',
+        [-1]: 'None',
+      };
+
+      const categoriesWithNames: Category[] = categories.map(cat => ({
+        ...cat,
+        colorName: colorMap[cat.color] || 'Unknown',
+      }));
+
+      return { categories: categoriesWithNames };
+    } catch (error: any) {
+      // If CategoryList doesn't exist, return empty list
+      if (error.message?.includes('ErrorItemNotFound') || error.message?.includes('not found in the store')) {
+        logger.debug(`[CategoryTools] CategoryList not found, returning empty list`);
+        return { categories: [] };
+      }
+      throw error;
+    }
   }
 
   /**
@@ -62,10 +118,40 @@ export class CategoryTools {
           throw new Error(`Category '${args.category_name}' already exists`);
         }
 
+        // Map color names to numeric codes
+        const colorMap: Record<string, number> = {
+          'Red': 0,
+          'Orange': 1,
+          'Peach': 2,
+          'Yellow': 3,
+          'Green': 4,
+          'Teal': 5,
+          'Olive': 6,
+          'Blue': 7,
+          'Purple': 8,
+          'Cranberry': 9,
+          'Steel': 10,
+          'DarkSteel': 11,
+          'Gray': 12,
+          'DarkGray': 13,
+          'Black': 14,
+          'DarkRed': 15,
+          'DarkOrange': 16,
+          'DarkBrown': 17,
+          'DarkYellow': 18,
+          'DarkGreen': 19,
+          'DarkTeal': 20,
+          'DarkOlive': 21,
+          'DarkBlue': 22,
+          'DarkPurple': 23,
+          'DarkCranberry': 24,
+          'None': -1,
+        };
+
         const newCategory: Category = {
           name: args.category_name,
-          color: args.color || 'None',
-          guid: crypto.randomUUID(),
+          color: args.color ? (colorMap[args.color] ?? -1) : -1,
+          guid: `{${crypto.randomUUID().toUpperCase()}}`,
         };
 
         updatedCategories.push(newCategory);
@@ -104,12 +190,42 @@ export class CategoryTools {
           throw new Error('color is required for change_color action');
         }
 
+        // Map color names to numeric codes
+        const colorMap: Record<string, number> = {
+          'Red': 0,
+          'Orange': 1,
+          'Peach': 2,
+          'Yellow': 3,
+          'Green': 4,
+          'Teal': 5,
+          'Olive': 6,
+          'Blue': 7,
+          'Purple': 8,
+          'Cranberry': 9,
+          'Steel': 10,
+          'DarkSteel': 11,
+          'Gray': 12,
+          'DarkGray': 13,
+          'Black': 14,
+          'DarkRed': 15,
+          'DarkOrange': 16,
+          'DarkBrown': 17,
+          'DarkYellow': 18,
+          'DarkGreen': 19,
+          'DarkTeal': 20,
+          'DarkOlive': 21,
+          'DarkBlue': 22,
+          'DarkPurple': 23,
+          'DarkCranberry': 24,
+          'None': -1,
+        };
+
         const category = categories.find(c => c.name === args.category_name);
         if (!category) {
           throw new Error(`Category '${args.category_name}' not found`);
         }
 
-        category.color = args.color;
+        category.color = colorMap[args.color] ?? -1;
         break;
       }
     }
@@ -162,8 +278,9 @@ export class CategoryTools {
       for (const categoryName of missingCategories) {
         updatedMasterCategories.push({
           name: categoryName,
-          color: 'None',
-          guid: crypto.randomUUID(),
+          color: -1,
+          colorName: 'None',
+          guid: `{${crypto.randomUUID().toUpperCase()}}`,
         });
         createdCategories.push(categoryName);
       }

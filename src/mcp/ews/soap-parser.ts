@@ -530,25 +530,54 @@ export function parseMovedFolderId(responseMessage: any): string {
 /**
  * Parse category list from GetUserConfiguration response.
  */
-export function parseCategoryList(responseMessage: any): Array<{ name: string; color: string; guid: string }> {
+export function parseCategoryList(responseMessage: any): Array<{
+  name: string;
+  color: number;
+  guid: string;
+  usageCount?: number;
+  lastSessionUsed?: number;
+  lastTimeUsed?: string;
+  lastTimeUsedNotes?: string;
+  lastTimeUsedJournal?: string;
+  lastTimeUsedContacts?: string;
+  lastTimeUsedTasks?: string;
+  lastTimeUsedCalendar?: string;
+  lastTimeUsedMail?: string;
+  keyboardShortcut?: number;
+  renameOnFirstUse?: number;
+}> {
   const userConfig = responseMessage['m:UserConfiguration'];
   if (!userConfig) return [];
 
-  const xmlDataBase64 = userConfig['m:XmlData'];
+  const xmlDataBase64 = userConfig['t:XmlData'] || userConfig['m:XmlData'];
   if (!xmlDataBase64) return [];
 
   try {
     const xmlData = Buffer.from(xmlDataBase64, 'base64').toString('utf8');
     const parsed = parser.parse(xmlData);
     
-    const categoryList = parsed?.['CategoryList']?.['Category'];
+    const categoryList = parsed?.['CategoryList'];
     if (!categoryList) return [];
 
-    const categories = Array.isArray(categoryList) ? categoryList : [categoryList];
-    return categories.map((cat: any) => ({
-      name: cat['@_Name'] || '',
-      color: cat['@_Color'] || 'None',
-      guid: cat['@_Guid'] || '',
+    const categories = categoryList['category'];
+    if (!categories) return [];
+
+    const categoryArray = Array.isArray(categories) ? categories : [categories];
+    return categoryArray.map((cat: any) => ({
+      name: cat['name'] || '',
+      color: parseInt(cat['color'] || '-1', 10),
+      guid: cat['guid'] || '',
+      usageCount: cat['usageCount'] ? parseInt(cat['usageCount'], 10) : undefined,
+      lastSessionUsed: cat['lastSessionUsed'] ? parseInt(cat['lastSessionUsed'], 10) : undefined,
+      lastTimeUsed: cat['lastTimeUsed'],
+      lastTimeUsedNotes: cat['lastTimeUsedNotes'],
+      lastTimeUsedJournal: cat['lastTimeUsedJournal'],
+      lastTimeUsedContacts: cat['lastTimeUsedContacts'],
+      lastTimeUsedTasks: cat['lastTimeUsedTasks'],
+      lastTimeUsedCalendar: cat['lastTimeUsedCalendar'],
+      lastTimeUsedMail: cat['lastTimeUsedMail'],
+      keyboardShortcut: cat['keyboardShortcut'] ? parseInt(cat['keyboardShortcut'], 10) : undefined,
+      renameOnFirstUse: cat['renameOnFirstUse'] ? parseInt(cat['renameOnFirstUse'], 10) : undefined,
     }));
   } catch (error) {
     logger.error('[Parser] Failed to parse category list:', error);
@@ -559,7 +588,22 @@ export function parseCategoryList(responseMessage: any): Array<{ name: string; c
 /**
  * Build category list XML for SetUserConfiguration.
  */
-export function buildCategoryListXml(categories: Array<{ name: string; color: string; guid: string }>): string {
+export function buildCategoryListXml(categories: Array<{
+  name: string;
+  color: number;
+  guid: string;
+  usageCount?: number;
+  lastSessionUsed?: number;
+  lastTimeUsed?: string;
+  lastTimeUsedNotes?: string;
+  lastTimeUsedJournal?: string;
+  lastTimeUsedContacts?: string;
+  lastTimeUsedTasks?: string;
+  lastTimeUsedCalendar?: string;
+  lastTimeUsedMail?: string;
+  keyboardShortcut?: number;
+  renameOnFirstUse?: number;
+}>): string {
   const escapeXml = (str: string): string => {
     return str
       .replace(/&/g, '&amp;')
@@ -569,9 +613,25 @@ export function buildCategoryListXml(categories: Array<{ name: string; color: st
       .replace(/'/g, '&apos;');
   };
 
+  const now = new Date().toISOString().replace(/\.\d{3}Z$/, '');
+  
   const categoryXml = categories
-    .map(cat => `<Category Name="${escapeXml(cat.name)}" Color="${escapeXml(cat.color)}" Renamed="false" Guid="${escapeXml(cat.guid)}"/>`)
+    .map(cat => {
+      const usageCount = cat.usageCount ?? 0;
+      const lastSessionUsed = cat.lastSessionUsed ?? 0;
+      const lastTimeUsed = cat.lastTimeUsed || '1601-01-01T00:00:00.000';
+      const lastTimeUsedNotes = cat.lastTimeUsedNotes || '1601-01-01T00:00:00.000';
+      const lastTimeUsedJournal = cat.lastTimeUsedJournal || '1601-01-01T00:00:00.000';
+      const lastTimeUsedContacts = cat.lastTimeUsedContacts || '1601-01-01T00:00:00.000';
+      const lastTimeUsedTasks = cat.lastTimeUsedTasks || '1601-01-01T00:00:00.000';
+      const lastTimeUsedCalendar = cat.lastTimeUsedCalendar || '1601-01-01T00:00:00.000';
+      const lastTimeUsedMail = cat.lastTimeUsedMail || '1601-01-01T00:00:00.000';
+      const keyboardShortcut = cat.keyboardShortcut ?? 0;
+      const renameOnFirstUse = cat.renameOnFirstUse ?? 1;
+
+      return `<category name="${escapeXml(cat.name)}" color="${cat.color}" guid="${escapeXml(cat.guid)}" usageCount="${usageCount}" lastSessionUsed="${lastSessionUsed}" lastTimeUsed="${lastTimeUsed}" lastTimeUsedNotes="${lastTimeUsedNotes}" lastTimeUsedJournal="${lastTimeUsedJournal}" lastTimeUsedContacts="${lastTimeUsedContacts}" lastTimeUsedTasks="${lastTimeUsedTasks}" lastTimeUsedCalendar="${lastTimeUsedCalendar}" lastTimeUsedMail="${lastTimeUsedMail}" keyboardShortcut="${keyboardShortcut}" renameOnFirstUse="${renameOnFirstUse}"/>`;
+    })
     .join('');
   
-  return `<CategoryList>${categoryXml}</CategoryList>`;
+  return `<?xml version="1.0" encoding="utf-8"?><CategoryList xmlns="CategoryList.xsd" default="-1" lastSavedSession="1" lastSavedTime="${now}">${categoryXml}</CategoryList>`;
 }
