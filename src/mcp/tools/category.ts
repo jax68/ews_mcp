@@ -29,13 +29,22 @@ export class CategoryTools {
   async listCategories(mailbox?: string): Promise<{ categories: Category[] }> {
     logger.debug(`[CategoryTools] listCategories called`);
     
-    const soapBody = buildGetUserConfiguration(mailbox);
-    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
-    const parsed = parseSoapResponse(response);
-    const msg = extractResponseMessage(parsed, 'GetUserConfiguration');
-    const categories = parseCategoryList(msg);
+    try {
+      const soapBody = buildGetUserConfiguration(mailbox);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'GetUserConfiguration');
+      const categories = parseCategoryList(msg);
 
-    return { categories };
+      return { categories };
+    } catch (error: any) {
+      // If CategoryList doesn't exist, return empty list
+      if (error.message?.includes('ErrorItemNotFound') || error.message?.includes('not found in the store')) {
+        logger.debug(`[CategoryTools] CategoryList not found, returning empty list`);
+        return { categories: [] };
+      }
+      throw error;
+    }
   }
 
   /**
