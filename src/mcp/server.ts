@@ -11,6 +11,9 @@ import { logger } from './logger.js';
 import {
   MESSAGE_ADDITIONAL_FIELDS,
   FOLDER_ADDITIONAL_FIELDS,
+  FOLDER_DEFAULT_FIELDS,
+  SEARCH_MESSAGE_DEFAULT_FIELDS,
+  GET_MESSAGE_DEFAULT_FIELDS,
 } from './utils/types.js';
 import type {
   DeleteType,
@@ -71,8 +74,8 @@ export function createServer(config: Config): McpServer {
     'List child folders of a given folder path. Use well-known aliases (inbox, sent_items, drafts, etc.) or a path like "Parent/Child". Default parent is msgfolderroot.',
     {
       folder: z.string().optional().describe('Folder path (e.g. "inbox" or "Projects/2024"). Default: msgfolderroot'),
-      additional_fields: z.array(z.enum(FOLDER_ADDITIONAL_FIELDS)).optional().describe('Additional folder properties. Default (when not specified): [path, child_count, total_count, unread_count]. Available: [path, child_count, total_count, unread_count, class, parent_id, rights]'),
-      recursive: z.boolean().optional().describe('Recursively list all subfolders. Default: false'),
+      additional_fields: z.array(z.enum(FOLDER_ADDITIONAL_FIELDS)).default(FOLDER_DEFAULT_FIELDS).describe('Additional folder properties. Available: [name, child_count, total_count, unread_count, class, parent_id, rights]'),
+      recursive: z.boolean().default(false).describe('Recursively list all subfolders'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -125,7 +128,7 @@ export function createServer(config: Config): McpServer {
     'Delete a folder and optionally its contents.',
     {
       folder: z.string().describe('Folder path to delete'),
-      delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
+      delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).default('MoveToDeletedItems').describe('How to delete'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -143,8 +146,8 @@ export function createServer(config: Config): McpServer {
     'Remove all items from a folder. Optionally also remove subfolders.',
     {
       folder: z.string().describe('Folder path to empty'),
-      delete_sub_folders: z.boolean().optional().describe('Also delete subfolders. Default: false'),
-      delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
+      delete_sub_folders: z.boolean().default(false).describe('Also delete subfolders'),
+      delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).default('MoveToDeletedItems').describe('How to delete'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -201,11 +204,11 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().optional().describe('Folder path to search in. Default: inbox'),
       query: z.string().optional().describe('AQS query string (e.g. "from:john subject:report")'),
-      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]. Use "path" to get folder path.'),
-      full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
-      body_type: z.enum(['text', 'html']).optional().describe('Body format to request. Default: text'),
-      limit: z.number().optional().describe('Maximum results to return. Default: 50'),
-      offset: z.number().optional().describe('Offset for pagination. Use next_offset from previous response to get next page. Default: 0'),
+      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).default(SEARCH_MESSAGE_DEFAULT_FIELDS).describe('Additional message fields. Use "path" to get folder path.'),
+      full_addresses: z.boolean().default(false).describe('Return full address objects instead of formatted strings'),
+      body_type: z.enum(['text', 'html']).default('text').describe('Body format to request'),
+      limit: z.number().default(50).describe('Maximum results to return'),
+      offset: z.number().default(0).describe('Offset for pagination. Use next_offset from previous response to get next page'),
       sort_by: z.object({
         field: z.enum(['date', 'subject', 'from', 'size']).describe('Field to sort by'),
         order: z.enum(['asc', 'desc']).describe('Sort order'),
@@ -226,10 +229,10 @@ export function createServer(config: Config): McpServer {
     'get_messages',
     'Get one or more messages by their IDs with full details.',
     {
-      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs'),
-      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).optional().describe('Additional message fields. Default: [subject, from, date, is_read, has_attachments]. Use "path" to get folder path.'),
-      full_addresses: z.boolean().optional().describe('Return full address objects instead of formatted strings. Default: false'),
-      body_type: z.enum(['text', 'html']).optional().describe('Body format to request. Default: text'),
+      ids: z.array(z.string()).describe('Message IDs'),
+      additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).default(GET_MESSAGE_DEFAULT_FIELDS).describe('Additional message fields. Use "path" to get folder path.'),
+      full_addresses: z.boolean().default(false).describe('Return full address objects instead of formatted strings'),
+      body_type: z.enum(['text', 'html']).default('text').describe('Body format to request'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -249,11 +252,11 @@ export function createServer(config: Config): McpServer {
       to: z.array(z.string()).describe('Recipient email addresses'),
       subject: z.string().describe('Message subject'),
       body: z.string().describe('Message body'),
-      body_type: z.enum(['html', 'text']).optional().describe('Body format. Default: html'),
+      body_type: z.enum(['html', 'text']).default('html').describe('Body format'),
       cc: z.array(z.string()).optional().describe('CC recipients'),
       bcc: z.array(z.string()).optional().describe('BCC recipients'),
-      importance: z.enum(['Low', 'Normal', 'High']).optional().describe('Message importance. Default: Normal'),
-      just_draft: z.boolean().optional().describe('If true (default), save as draft only without sending. Set to false to send.'),
+      importance: z.enum(['Low', 'Normal', 'High']).default('Normal').describe('Message importance'),
+      just_draft: z.boolean().default(true).describe('If true, save as draft only without sending. Set to false to send.'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -270,7 +273,7 @@ export function createServer(config: Config): McpServer {
     'update_messages',
     'Update one or more existing messages (draft or sent). Only specified fields are updated.',
     {
-      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to update'),
+      ids: z.array(z.string()).describe('Message IDs to update'),
       subject: z.string().optional().describe('New subject'),
       body: z.string().optional().describe('New body'),
       body_type: z.enum(['html', 'text']).optional().describe('Body format'),
@@ -294,8 +297,8 @@ export function createServer(config: Config): McpServer {
     'delete_messages',
     'Delete one or more messages.',
     {
-      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to delete'),
-      delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).optional().describe('How to delete. Default: MoveToDeletedItems'),
+      ids: z.array(z.string()).describe('Message IDs to delete'),
+      delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).default('MoveToDeletedItems').describe('How to delete'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -312,7 +315,7 @@ export function createServer(config: Config): McpServer {
     'move_messages',
     'Move one or more messages to a destination folder. Destination path is created recursively if it does not exist.',
     {
-      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to move'),
+      ids: z.array(z.string()).describe('Message IDs to move'),
       destination: z.string().describe('Destination folder path (created if needed)'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
@@ -330,7 +333,7 @@ export function createServer(config: Config): McpServer {
     'copy_messages',
     'Copy one or more messages to a destination folder. Destination path is created recursively if it does not exist.',
     {
-      ids: z.union([z.string(), z.array(z.string())]).transform(val => Array.isArray(val) ? val : [val]).describe('Message ID or array of IDs to copy'),
+      ids: z.array(z.string()).describe('Message IDs to copy'),
       destination: z.string().describe('Destination folder path (created if needed)'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
@@ -349,8 +352,8 @@ export function createServer(config: Config): McpServer {
     'Mark one or more messages as junk (spam) or not junk.',
     {
       message_ids: z.array(z.string()).describe('Message IDs to mark'),
-      is_junk: z.boolean().optional().describe('True to mark as junk, false to unmark. Default: true'),
-      move_item: z.boolean().optional().describe('Move to Junk folder. Default: true'),
+      is_junk: z.boolean().default(true).describe('True to mark as junk, false to unmark'),
+      move_item: z.boolean().default(true).describe('Move to Junk folder'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
