@@ -43,10 +43,20 @@ export class CategoryTools {
     
     try {
       const soapBody = buildGetUserConfiguration(mailbox);
+      logger.debug(`[CategoryTools] SOAP request built`);
+      
       const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
+      logger.debug(`[CategoryTools] Response received, length: ${response.length}`);
+      
       const parsed = parseSoapResponse(response);
+      logger.debug(`[CategoryTools] Parsed response keys: ${Object.keys(parsed).join(', ')}`);
+      
       const msg = extractResponseMessage(parsed, 'GetUserConfiguration');
+      logger.debug(`[CategoryTools] Extracted message keys: ${Object.keys(msg).join(', ')}`);
+      logger.debug(`[CategoryTools] Message content: ${JSON.stringify(msg).substring(0, 500)}`);
+      
       const categories = parseCategoryList(msg);
+      logger.debug(`[CategoryTools] Parsed ${categories.length} categories`);
 
       // Map color codes to names
       const colorMap: Record<number, string> = {
@@ -85,6 +95,8 @@ export class CategoryTools {
 
       return { categories: categoriesWithNames };
     } catch (error: any) {
+      logger.error(`[CategoryTools] Error: ${error.message}`);
+      logger.error(`[CategoryTools] Stack: ${error.stack}`);
       // If CategoryList doesn't exist, return empty list
       if (error.message?.includes('ErrorItemNotFound') || error.message?.includes('not found in the store')) {
         logger.debug(`[CategoryTools] CategoryList not found, returning empty list`);
