@@ -12,10 +12,9 @@ import {
 } from '../ews/soap-parser.js';
 import { SOAP_ACTIONS } from '../ews/types.js';
 import type { AttachmentMeta } from '../utils/types.js';
-import { CategoryTools } from './category.js';
 
 export class AttachmentTools {
-  constructor(private client: SoapClient, private categoryTools?: CategoryTools) {}
+  constructor(private client: SoapClient) {}
 
   async getAttachment(args: {
     attachment_id: string;

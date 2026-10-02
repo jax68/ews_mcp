@@ -66,7 +66,7 @@ export function createServer(config: Config): McpServer {
   const folderTools = new FolderTools(client, resolver);
   const messageTools = new MessageTools(client, resolver);
   const categoryTools = new CategoryTools(client);
-  const attachmentTools = new AttachmentTools(client, categoryTools);
+  const attachmentTools = new AttachmentTools(client);
   logger.debug(`[Server] All tools initialized`);
 
   // ─── Folder Tools ───────────────────────────────────────────────────
