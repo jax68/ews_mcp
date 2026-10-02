@@ -321,7 +321,7 @@ export class MessageTools {
     bcc?: string[];
     is_read?: boolean;
     mailbox?: string;
-  }): Promise<{ success: boolean }> {
+  }): Promise<{}> {
     // Process each message individually (EWS UpdateItem doesn't support batch)
     for (const messageId of args.ids) {
       const soapBody = buildUpdateItem(messageId, {
@@ -338,14 +338,14 @@ export class MessageTools {
       extractResponseMessage(parsed, 'UpdateItem');
     }
 
-    return { success: true };
+    return {};
   }
 
   async deleteMessages(args: {
     ids: string[];
     delete_type?: DeleteType;
     mailbox?: string;
-  }): Promise<{ success: boolean }> {
+  }): Promise<{}> {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     // Process each message individually (EWS DeleteItem supports batch but we keep it simple)
     for (const messageId of args.ids) {
@@ -355,14 +355,14 @@ export class MessageTools {
       extractResponseMessage(parsed, 'DeleteItem');
     }
 
-    return { success: true };
+    return {};
   }
 
   async moveMessages(args: {
     ids: string[];
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; moved: Array<{ old_message_id: string; new_message_id: string }> }> {
+  }): Promise<{ moved: Array<{ old_message_id: string; new_message_id: string }> }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const moved: Array<{ old_message_id: string; new_message_id: string }> = [];
     
@@ -378,14 +378,14 @@ export class MessageTools {
       }
     }
 
-    return { success: true, moved };
+    return { moved };
   }
 
   async copyMessages(args: {
     ids: string[];
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; copied: Array<{ old_message_id: string; new_message_id: string }> }> {
+  }): Promise<{ copied: Array<{ old_message_id: string; new_message_id: string }> }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const copied: Array<{ old_message_id: string; new_message_id: string }> = [];
     
@@ -401,7 +401,7 @@ export class MessageTools {
       }
     }
 
-    return { success: true, copied };
+    return { copied };
   }
 
   async markAsJunk(args: {
@@ -409,7 +409,7 @@ export class MessageTools {
     is_junk?: boolean;
     move_item?: boolean;
     mailbox?: string;
-  }): Promise<{ success: boolean }> {
+  }): Promise<{}> {
     const isJunk = args.is_junk !== undefined ? args.is_junk : true;
     const moveItem = args.move_item !== undefined ? args.move_item : true;
     const soapBody = buildMarkAsJunk(args.message_ids, isJunk, moveItem);
@@ -417,6 +417,6 @@ export class MessageTools {
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'MarkAsJunk');
 
-    return { success: true };
+    return {};
   }
 }

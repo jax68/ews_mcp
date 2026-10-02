@@ -49,12 +49,12 @@ export class AttachmentTools {
   async deleteAttachment(args: {
     attachment_ids: string[];
     mailbox?: string;
-  }): Promise<{ success: boolean }> {
+  }): Promise<{}> {
     const soapBody = buildDeleteAttachment(args.attachment_ids);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteAttachment);
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'DeleteAttachment');
 
-    return { success: true };
+    return {};
   }
 }

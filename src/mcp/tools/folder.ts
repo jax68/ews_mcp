@@ -65,7 +65,7 @@ export class FolderTools {
     folder: string;
     new_name: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_name: string }> {
+  }): Promise<{ new_name: string }> {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const soapBody = buildUpdateFolderDisplayName(folderId, args.new_name);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateFolder);
@@ -74,14 +74,14 @@ export class FolderTools {
 
     this.resolver.clearCache();
 
-    return { success: true, new_name: args.new_name };
+    return { new_name: args.new_name };
   }
 
   async deleteFolder(args: {
     folder: string;
     delete_type?: DeleteType;
     mailbox?: string;
-  }): Promise<{ success: boolean }> {
+  }): Promise<{}> {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     const soapBody = buildDeleteFolder(folderId, deleteType);
@@ -91,7 +91,7 @@ export class FolderTools {
 
     this.resolver.clearCache();
 
-    return { success: true };
+    return {};
   }
 
   async emptyFolder(args: {
@@ -99,7 +99,7 @@ export class FolderTools {
     delete_sub_folders?: boolean;
     delete_type?: DeleteType;
     mailbox?: string;
-  }): Promise<{ success: boolean }> {
+  }): Promise<{}> {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const deleteType = args.delete_type || 'MoveToDeletedItems';
     const deleteSubFolders = args.delete_sub_folders || false;
@@ -108,14 +108,14 @@ export class FolderTools {
     const parsed = parseSoapResponse(response);
     extractResponseMessage(parsed, 'EmptyFolder');
 
-    return { success: true };
+    return {};
   }
 
   async moveFolder(args: {
     folder: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_folder_id: string }> {
+  }): Promise<{ new_folder_id: string }> {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildMoveFolder(folderId, destId);
@@ -126,14 +126,14 @@ export class FolderTools {
 
     this.resolver.clearCache();
 
-    return { success: true, new_folder_id: newId };
+    return { new_folder_id: newId };
   }
 
   async copyFolder(args: {
     folder: string;
     destination: string;
     mailbox?: string;
-  }): Promise<{ success: boolean; new_folder_id: string }> {
+  }): Promise<{ new_folder_id: string }> {
     const folderId = await this.resolver.resolve(args.folder, args.mailbox);
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
     const soapBody = buildCopyFolder(folderId, destId);
@@ -142,6 +142,6 @@ export class FolderTools {
     const msg = extractResponseMessage(parsed, 'CopyFolder');
     const newId = parseMovedFolderId(msg);
 
-    return { success: true, new_folder_id: newId };
+    return { new_folder_id: newId };
   }
 }
