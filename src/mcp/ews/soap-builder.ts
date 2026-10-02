@@ -516,3 +516,65 @@ export function buildDeleteAttachment(attachmentIds: string[]): string {
     </m:AttachmentIds>
   </m:DeleteAttachment>`;
 }
+
+// ─── Category operations ────────────────────────────────────────────
+
+export function buildGetUserConfiguration(mailbox?: string): string {
+  const folderIdRef = mailbox 
+    ? `<t:DistinguishedFolderId Id="msgfolderroot">
+        <t:Mailbox>
+          <t:EmailAddress>${escapeXml(mailbox)}</t:EmailAddress>
+        </t:Mailbox>
+      </t:DistinguishedFolderId>`
+    : `<t:DistinguishedFolderId Id="msgfolderroot"/>`;
+
+  return `<m:GetUserConfiguration>
+    <m:UserConfigurationName Name="CategoryList">
+      ${folderIdRef}
+    </m:UserConfigurationName>
+    <m:UserConfigurationProperties>All</m:UserConfigurationProperties>
+  </m:GetUserConfiguration>`;
+}
+
+export function buildSetUserConfiguration(xmlData: string, mailbox?: string): string {
+  const folderIdRef = mailbox 
+    ? `<t:DistinguishedFolderId Id="msgfolderroot">
+        <t:Mailbox>
+          <t:EmailAddress>${escapeXml(mailbox)}</t:EmailAddress>
+        </t:Mailbox>
+      </t:DistinguishedFolderId>`
+    : `<t:DistinguishedFolderId Id="msgfolderroot"/>`;
+
+  return `<m:SetUserConfiguration>
+    <m:UserConfiguration>
+      <m:UserConfigurationName Name="CategoryList">
+        ${folderIdRef}
+      </m:UserConfigurationName>
+      <m:XmlData>${xmlData}</m:XmlData>
+    </m:UserConfiguration>
+  </m:SetUserConfiguration>`;
+}
+
+export function buildUpdateItemCategories(itemId: string, categories: string[]): string {
+  const categoriesXml = categories
+    .map(cat => `<t:String>${escapeXml(cat)}</t:String>`)
+    .join('');
+
+  return `<m:UpdateItem ConflictResolution="AutoResolve" MessageDisposition="SaveOnly">
+    <m:ItemChanges>
+      <t:ItemChange>
+        <t:ItemId Id="${escapeXml(itemId)}"/>
+        <t:Updates>
+          <t:SetItemField>
+            <t:FieldURI FieldURI="item:Categories"/>
+            <t:Message>
+              <t:Categories>
+                ${categoriesXml}
+              </t:Categories>
+            </t:Message>
+          </t:SetItemField>
+        </t:Updates>
+      </t:ItemChange>
+    </m:ItemChanges>
+  </m:UpdateItem>`;
+}
