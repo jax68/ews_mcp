@@ -198,6 +198,10 @@ export class MessageTools {
     body_type?: BodyType;
     mailbox?: string;
   }): Promise<{ messages: MessageSummary[] }> {
+    logger.debug(`[getMessages] args.ids:`, args.ids);
+    logger.debug(`[getMessages] typeof args.ids:`, typeof args.ids);
+    logger.debug(`[getMessages] Array.isArray(args.ids):`, Array.isArray(args.ids));
+    
     const requestedFields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const fullAddresses = args.full_addresses || false;
     
