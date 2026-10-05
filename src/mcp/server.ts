@@ -466,7 +466,7 @@ export function createServer(config: Config): McpServer {
     },
     async (args) => {
       try {
-        const result = await messageTools.setMessagesCategories(args);
+        const result = await categoryTools.setMessagesCategories(args);
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
