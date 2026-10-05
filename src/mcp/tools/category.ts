@@ -1,7 +1,7 @@
 import { SoapClient } from '../ews/soap-client.js';
 import {
   buildGetUserConfiguration,
-  buildSetUserConfiguration,
+  buildUpdateUserConfiguration,
   buildUpdateItemCategories,
 } from '../ews/soap-builder.js';
 import {
@@ -38,7 +38,7 @@ export class CategoryTools {
   /**
    * Get list of all categories from master list
    */
-  async listCategories(mailbox?: string): Promise<{ categories: Category[] }> {
+  async listCategories(mailbox?: string): Promise<{ categories: Category[]; lastSavedSession: number; lastSavedTime: string }> {
     logger.debug(`[CategoryTools] listCategories called`);
     
     try {
@@ -59,31 +59,22 @@ export class CategoryTools {
       logger.debug(`[CategoryTools] Step 8: Message content (first 500 chars): ${JSON.stringify(msg).substring(0, 500)}`);
       
       logger.debug(`[CategoryTools] Step 9: Parsing category list`);
-      const categories = parseCategoryList(msg);
-      logger.debug(`[CategoryTools] Step 10: Parsed ${categories.length} categories`);
+      const { categories, lastSavedSession, lastSavedTime } = parseCategoryList(msg);
+      logger.debug(`[CategoryTools] Step 10: Parsed ${categories.length} categories, lastSavedSession=${lastSavedSession}`);
 
-      // Map color codes to names
-      const colorMap: Record<number, string> = {
-        0: 'None',
-        1: 'Red',
-        2: 'Orange',
-        3: 'Brown',
-        4: 'Yellow',
-        5: 'Green',
-        6: 'Teal',
-        7: 'Olive',
-        8: 'Purple',
-        9: 'Cranberry',
-        10: 'Steel',
-        11: 'Blue',
-      };
+      // Map color codes to names (-1=None, 0-24=числа как строки)
+      const colorMap: Record<number, string> = {};
+      colorMap[-1] = 'None';
+      for (let i = 0; i <= 24; i++) {
+        colorMap[i] = String(i);
+      }
 
       const categoriesWithNames: Category[] = categories.map(cat => ({
         ...cat,
-        colorName: colorMap[cat.color] || 'Unknown',
+        colorName: colorMap[cat.color] || String(cat.color),
       }));
 
-      return { categories: categoriesWithNames };
+      return { categories: categoriesWithNames, lastSavedSession, lastSavedTime };
     } catch (error: any) {
       logger.error(`[CategoryTools] EXCEPTION CAUGHT: ${error.message}`);
       logger.error(`[CategoryTools] Error stack: ${error.stack}`);
@@ -92,7 +83,7 @@ export class CategoryTools {
       // If CategoryList doesn't exist, return empty list
       if (error.message?.includes('ErrorItemNotFound') || error.message?.includes('not found in the store')) {
         logger.debug(`[CategoryTools] CategoryList not found, returning empty list`);
-        return { categories: [] };
+        return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
       }
       
       logger.error(`[CategoryTools] Re-throwing error`);
@@ -112,8 +103,8 @@ export class CategoryTools {
   }): Promise<{ success: boolean; category?: Category }> {
     logger.debug(`[CategoryTools] manageCategories called with action: ${args.action}`);
 
-    // Get current categories
-    const { categories } = await this.listCategories(args.mailbox);
+    // Get current categories with session info
+    const { categories, lastSavedSession, lastSavedTime } = await this.listCategories(args.mailbox);
 
     let updatedCategories = [...categories];
 
@@ -124,25 +115,17 @@ export class CategoryTools {
           throw new Error(`Category '${args.category_name}' already exists`);
         }
 
-        // Map color names to numeric codes
+        // Map color names to numeric codes (-1=None, 0-24=числа)
         const colorMap: Record<string, number> = {
-          'None': 0,
-          'Red': 1,
-          'Orange': 2,
-          'Brown': 3,
-          'Yellow': 4,
-          'Green': 5,
-          'Teal': 6,
-          'Olive': 7,
-          'Purple': 8,
-          'Cranberry': 9,
-          'Steel': 10,
-          'Blue': 11,
+          'None': -1,
         };
+        for (let i = 0; i <= 24; i++) {
+          colorMap[String(i)] = i;
+        }
 
         const newCategory: Category = {
           name: args.category_name,
-          color: args.color ? (colorMap[args.color] ?? 0) : 0,
+          color: args.color ? (colorMap[args.color] ?? -1) : -1,
           guid: `{${crypto.randomUUID().toUpperCase()}}`,
         };
 
@@ -182,38 +165,33 @@ export class CategoryTools {
           throw new Error('color is required for change_color action');
         }
 
-        // Map color names to numeric codes
+        // Map color names to numeric codes (-1=None, 0-24=числа)
         const colorMap: Record<string, number> = {
-          'None': 0,
-          'Red': 1,
-          'Orange': 2,
-          'Brown': 3,
-          'Yellow': 4,
-          'Green': 5,
-          'Teal': 6,
-          'Olive': 7,
-          'Purple': 8,
-          'Cranberry': 9,
-          'Steel': 10,
-          'Blue': 11,
+          'None': -1,
         };
+        for (let i = 0; i <= 24; i++) {
+          colorMap[String(i)] = i;
+        }
 
         const category = categories.find(c => c.name === args.category_name);
         if (!category) {
           throw new Error(`Category '${args.category_name}' not found`);
         }
 
-        category.color = colorMap[args.color] ?? 0;
+        category.color = colorMap[args.color] ?? -1;
         break;
       }
     }
 
-    // Save updated categories
-    const xmlData = buildCategoryListXml(updatedCategories);
-    const base64Data = Buffer.from(xmlData, 'utf8').toString('base64');
-    const soapBody = buildSetUserConfiguration(base64Data, args.mailbox);
+    // Save updated categories with incremented session
+    const newLastSavedSession = lastSavedSession + 1;
+    const newLastSavedTime = new Date().toISOString().replace(/\.\d{3}Z$/, '');
     
-    await this.client.send(soapBody, SOAP_ACTIONS.SetUserConfiguration);
+    const xmlData = buildCategoryListXml(updatedCategories, newLastSavedSession, newLastSavedTime);
+    const base64Data = Buffer.from(xmlData, 'utf8').toString('base64');
+    const soapBody = buildUpdateUserConfiguration(base64Data, args.mailbox);
+    
+    await this.client.send(soapBody, SOAP_ACTIONS.UpdateUserConfiguration);
 
     const updatedCategory = updatedCategories.find(c => c.name === (args.new_name || args.category_name));
     return { success: true, category: updatedCategory };
@@ -234,8 +212,8 @@ export class CategoryTools {
     const autoCreate = args.auto_create || false;
     const createdCategories: string[] = [];
 
-    // Get current categories from master list
-    const { categories: masterCategories } = await this.listCategories(args.mailbox);
+    // Get current categories from master list with session info
+    const { categories: masterCategories, lastSavedSession, lastSavedTime } = await this.listCategories(args.mailbox);
     const masterCategoryNames = new Set(masterCategories.map(c => c.name));
 
     // Check if all requested categories exist
@@ -263,11 +241,14 @@ export class CategoryTools {
         createdCategories.push(categoryName);
       }
 
-      // Save updated master categories
-      const xmlData = buildCategoryListXml(updatedMasterCategories);
+      // Save updated master categories with incremented session
+      const newLastSavedSession = lastSavedSession + 1;
+      const newLastSavedTime = new Date().toISOString().replace(/\.\d{3}Z$/, '');
+      
+      const xmlData = buildCategoryListXml(updatedMasterCategories, newLastSavedSession, newLastSavedTime);
       const base64Data = Buffer.from(xmlData, 'utf8').toString('base64');
-      const soapBody = buildSetUserConfiguration(base64Data, args.mailbox);
-      await this.client.send(soapBody, SOAP_ACTIONS.SetUserConfiguration);
+      const soapBody = buildUpdateUserConfiguration(base64Data, args.mailbox);
+      await this.client.send(soapBody, SOAP_ACTIONS.UpdateUserConfiguration);
     }
 
     // Update categories for each message
