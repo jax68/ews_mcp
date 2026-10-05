@@ -43,39 +43,46 @@ export function parseSoapResponse(xml: string): any {
  * Extract the response message from a SOAP envelope.
  */
 export function extractResponseMessage(parsed: any, operationName: string): any {
+  logger.debug(`[Parser] extractResponseMessage called for ${operationName}`);
+  
   // Exchange uses s: prefix
   const envelope = parsed?.['s:Envelope'];
   if (!envelope) {
     logger.error(`[Parser] No s:Envelope found`);
     throw new Error('Invalid SOAP response: no s:Envelope');
   }
+  logger.debug(`[Parser] Found s:Envelope`);
 
   const body = envelope?.['s:Body'];
   if (!body) {
     logger.error(`[Parser] No s:Body found`);
     throw new Error('Invalid SOAP response: no s:Body');
   }
+  logger.debug(`[Parser] Found s:Body`);
 
   // Response uses m: prefix
   const responseKey = `m:${operationName}Response`;
   const response = body[responseKey];
   if (!response) {
-    logger.error(`[Parser] No ${responseKey} found`);
+    logger.error(`[Parser] No ${responseKey} found, available keys: ${Object.keys(body).join(', ')}`);
     throw new Error(`Invalid SOAP response: no ${responseKey}`);
   }
+  logger.debug(`[Parser] Found ${responseKey}`);
 
   const responseMessages = response['m:ResponseMessages'];
   if (!responseMessages) {
-    logger.error(`[Parser] No ResponseMessages found`);
+    logger.error(`[Parser] No ResponseMessages found, available keys: ${Object.keys(response).join(', ')}`);
     throw new Error('No ResponseMessages in response');
   }
+  logger.debug(`[Parser] Found m:ResponseMessages`);
 
   // Find the first response message
   const messageKey = Object.keys(responseMessages).find(k => k.endsWith('ResponseMessage'));
   if (!messageKey) {
-    logger.error(`[Parser] No ResponseMessage found`);
+    logger.error(`[Parser] No ResponseMessage found, available keys: ${Object.keys(responseMessages).join(', ')}`);
     throw new Error('No ResponseMessage found');
   }
+  logger.debug(`[Parser] Found message key: ${messageKey}`);
 
   const message = responseMessages[messageKey];
   const msgArray = Array.isArray(message) ? message : [message];
@@ -87,6 +94,7 @@ export function extractResponseMessage(parsed: any, operationName: string): any 
     throw new Error(`EWS Error: ${errorCode} - ${errorMsg}`);
   }
 
+  logger.debug(`[Parser] Returning firstMsg with keys: ${Object.keys(firstMsg).join(', ')}`);
   return firstMsg;
 }
 
@@ -546,23 +554,56 @@ export function parseCategoryList(responseMessage: any): Array<{
   keyboardShortcut?: number;
   renameOnFirstUse?: number;
 }> {
+  logger.debug(`[Parser] parseCategoryList called`);
+  logger.debug(`[Parser] responseMessage keys: ${Object.keys(responseMessage).join(', ')}`);
+  
   const userConfig = responseMessage['m:UserConfiguration'];
-  if (!userConfig) return [];
+  logger.debug(`[Parser] userConfig exists: ${!!userConfig}`);
+  if (!userConfig) {
+    logger.debug(`[Parser] No m:UserConfiguration found`);
+    return [];
+  }
 
+  logger.debug(`[Parser] userConfig keys: ${Object.keys(userConfig).join(', ')}`);
+  
   const xmlDataBase64 = userConfig['t:XmlData'] || userConfig['m:XmlData'];
-  if (!xmlDataBase64) return [];
+  logger.debug(`[Parser] xmlDataBase64 exists: ${!!xmlDataBase64}`);
+  if (!xmlDataBase64) {
+    logger.debug(`[Parser] No XmlData found`);
+    return [];
+  }
+
+  logger.debug(`[Parser] xmlDataBase64 length: ${xmlDataBase64.length}`);
 
   try {
     const xmlData = Buffer.from(xmlDataBase64, 'base64').toString('utf8');
+    logger.debug(`[Parser] Decoded XML length: ${xmlData.length}`);
+    logger.debug(`[Parser] Decoded XML (first 500 chars): ${xmlData.substring(0, 500)}`);
+    
     const parsed = parser.parse(xmlData);
+    logger.debug(`[Parser] Parsed XML keys: ${Object.keys(parsed).join(', ')}`);
     
     const categoryList = parsed?.['CategoryList'];
-    if (!categoryList) return [];
+    logger.debug(`[Parser] categoryList exists: ${!!categoryList}`);
+    if (!categoryList) {
+      logger.debug(`[Parser] No CategoryList found`);
+      logger.debug(`[Parser] Full parsed object: ${JSON.stringify(parsed).substring(0, 1000)}`);
+      return [];
+    }
 
+    logger.debug(`[Parser] categoryList keys: ${Object.keys(categoryList).join(', ')}`);
+    
     const categories = categoryList['category'];
-    if (!categories) return [];
+    logger.debug(`[Parser] categories exists: ${!!categories}`);
+    if (!categories) {
+      logger.debug(`[Parser] No category array found`);
+      logger.debug(`[Parser] categoryList content: ${JSON.stringify(categoryList).substring(0, 1000)}`);
+      return [];
+    }
 
     const categoryArray = Array.isArray(categories) ? categories : [categories];
+    logger.debug(`[Parser] Found ${categoryArray.length} categories`);
+    
     return categoryArray.map((cat: any) => ({
       name: cat['name'] || '',
       color: parseInt(cat['color'] || '-1', 10),
