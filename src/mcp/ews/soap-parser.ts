@@ -537,6 +537,7 @@ export function parseMovedFolderId(responseMessage: any): string {
 
 /**
  * Parse category list from GetUserConfiguration response.
+ * Returns both simplified format for client and full format for internal use.
  */
 export function parseCategoryList(responseMessage: any): {
   categories: Array<{

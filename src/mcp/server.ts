@@ -16,6 +16,7 @@ import {
   SEARCH_MESSAGE_DEFAULT_FIELDS,
   GET_MESSAGE_DEFAULT_FIELDS,
 } from './utils/types.js';
+import { getAllCategoryColorNames } from './utils/category-colors.js';
 import type {
   DeleteType,
   BodyType,
@@ -435,7 +436,7 @@ export function createServer(config: Config): McpServer {
       action: z.enum(['list', 'add', 'remove', 'rename', 'change_color']).describe('Action to perform'),
       category_name: z.string().optional().describe('Category name (required for add, remove, rename, change_color)'),
       new_name: z.string().optional().describe('New name for category (required for rename)'),
-      color: z.enum(['None', 'Red', 'Orange', 'Brown', 'Yellow', 'Green', 'Teal', 'Olive', 'Purple', 'Cranberry', 'Steel', 'Blue']).optional().describe('Category color (required for add, change_color)'),
+      color: z.enum(getAllCategoryColorNames()).optional().describe('Category color (required for add, change_color)'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
