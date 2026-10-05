@@ -64,32 +64,18 @@ export class CategoryTools {
 
       // Map color codes to names
       const colorMap: Record<number, string> = {
-        0: 'Red',
-        1: 'Orange',
-        2: 'Peach',
-        3: 'Yellow',
-        4: 'Green',
-        5: 'Teal',
-        6: 'Olive',
-        7: 'Blue',
+        0: 'None',
+        1: 'Red',
+        2: 'Orange',
+        3: 'Brown',
+        4: 'Yellow',
+        5: 'Green',
+        6: 'Teal',
+        7: 'Olive',
         8: 'Purple',
         9: 'Cranberry',
         10: 'Steel',
-        11: 'DarkSteel',
-        12: 'Gray',
-        13: 'DarkGray',
-        14: 'Black',
-        15: 'DarkRed',
-        16: 'DarkOrange',
-        17: 'DarkBrown',
-        18: 'DarkYellow',
-        19: 'DarkGreen',
-        20: 'DarkTeal',
-        21: 'DarkOlive',
-        22: 'DarkBlue',
-        23: 'DarkPurple',
-        24: 'DarkCranberry',
-        [-1]: 'None',
+        11: 'Blue',
       };
 
       const categoriesWithNames: Category[] = categories.map(cat => ({
@@ -140,37 +126,23 @@ export class CategoryTools {
 
         // Map color names to numeric codes
         const colorMap: Record<string, number> = {
-          'Red': 0,
-          'Orange': 1,
-          'Peach': 2,
-          'Yellow': 3,
-          'Green': 4,
-          'Teal': 5,
-          'Olive': 6,
-          'Blue': 7,
+          'None': 0,
+          'Red': 1,
+          'Orange': 2,
+          'Brown': 3,
+          'Yellow': 4,
+          'Green': 5,
+          'Teal': 6,
+          'Olive': 7,
           'Purple': 8,
           'Cranberry': 9,
           'Steel': 10,
-          'DarkSteel': 11,
-          'Gray': 12,
-          'DarkGray': 13,
-          'Black': 14,
-          'DarkRed': 15,
-          'DarkOrange': 16,
-          'DarkBrown': 17,
-          'DarkYellow': 18,
-          'DarkGreen': 19,
-          'DarkTeal': 20,
-          'DarkOlive': 21,
-          'DarkBlue': 22,
-          'DarkPurple': 23,
-          'DarkCranberry': 24,
-          'None': -1,
+          'Blue': 11,
         };
 
         const newCategory: Category = {
           name: args.category_name,
-          color: args.color ? (colorMap[args.color] ?? -1) : -1,
+          color: args.color ? (colorMap[args.color] ?? 0) : 0,
           guid: `{${crypto.randomUUID().toUpperCase()}}`,
         };
 
@@ -212,32 +184,18 @@ export class CategoryTools {
 
         // Map color names to numeric codes
         const colorMap: Record<string, number> = {
-          'Red': 0,
-          'Orange': 1,
-          'Peach': 2,
-          'Yellow': 3,
-          'Green': 4,
-          'Teal': 5,
-          'Olive': 6,
-          'Blue': 7,
+          'None': 0,
+          'Red': 1,
+          'Orange': 2,
+          'Brown': 3,
+          'Yellow': 4,
+          'Green': 5,
+          'Teal': 6,
+          'Olive': 7,
           'Purple': 8,
           'Cranberry': 9,
           'Steel': 10,
-          'DarkSteel': 11,
-          'Gray': 12,
-          'DarkGray': 13,
-          'Black': 14,
-          'DarkRed': 15,
-          'DarkOrange': 16,
-          'DarkBrown': 17,
-          'DarkYellow': 18,
-          'DarkGreen': 19,
-          'DarkTeal': 20,
-          'DarkOlive': 21,
-          'DarkBlue': 22,
-          'DarkPurple': 23,
-          'DarkCranberry': 24,
-          'None': -1,
+          'Blue': 11,
         };
 
         const category = categories.find(c => c.name === args.category_name);
@@ -245,7 +203,7 @@ export class CategoryTools {
           throw new Error(`Category '${args.category_name}' not found`);
         }
 
-        category.color = colorMap[args.color] ?? -1;
+        category.color = colorMap[args.color] ?? 0;
         break;
       }
     }
