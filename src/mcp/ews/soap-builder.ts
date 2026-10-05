@@ -536,7 +536,7 @@ export function buildGetUserConfiguration(mailbox?: string): string {
   </m:GetUserConfiguration>`;
 }
 
-export function buildSetUserConfiguration(xmlData: string, mailbox?: string): string {
+export function buildUpdateUserConfiguration(xmlData: string, mailbox?: string): string {
   const folderIdRef = mailbox 
     ? `<t:DistinguishedFolderId Id="calendar">
         <t:Mailbox>
@@ -545,14 +545,14 @@ export function buildSetUserConfiguration(xmlData: string, mailbox?: string): st
       </t:DistinguishedFolderId>`
     : `<t:DistinguishedFolderId Id="calendar"/>`;
 
-  return `<m:SetUserConfiguration>
+  return `<m:UpdateUserConfiguration>
     <m:UserConfiguration>
-      <m:UserConfigurationName Name="CategoryList">
+      <t:UserConfigurationName Name="CategoryList">
         ${folderIdRef}
-      </m:UserConfigurationName>
-      <m:XmlData>${xmlData}</m:XmlData>
+      </t:UserConfigurationName>
+      <t:XmlData>${xmlData}</t:XmlData>
     </m:UserConfiguration>
-  </m:SetUserConfiguration>`;
+  </m:UpdateUserConfiguration>`;
 }
 
 export function buildUpdateItemCategories(itemId: string, categories: string[]): string {

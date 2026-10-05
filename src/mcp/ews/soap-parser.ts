@@ -538,22 +538,26 @@ export function parseMovedFolderId(responseMessage: any): string {
 /**
  * Parse category list from GetUserConfiguration response.
  */
-export function parseCategoryList(responseMessage: any): Array<{
-  name: string;
-  color: number;
-  guid: string;
-  usageCount?: number;
-  lastSessionUsed?: number;
-  lastTimeUsed?: string;
-  lastTimeUsedNotes?: string;
-  lastTimeUsedJournal?: string;
-  lastTimeUsedContacts?: string;
-  lastTimeUsedTasks?: string;
-  lastTimeUsedCalendar?: string;
-  lastTimeUsedMail?: string;
-  keyboardShortcut?: number;
-  renameOnFirstUse?: number;
-}> {
+export function parseCategoryList(responseMessage: any): {
+  categories: Array<{
+    name: string;
+    color: number;
+    guid: string;
+    usageCount?: number;
+    lastSessionUsed?: number;
+    lastTimeUsed?: string;
+    lastTimeUsedNotes?: string;
+    lastTimeUsedJournal?: string;
+    lastTimeUsedContacts?: string;
+    lastTimeUsedTasks?: string;
+    lastTimeUsedCalendar?: string;
+    lastTimeUsedMail?: string;
+    keyboardShortcut?: number;
+    renameOnFirstUse?: number;
+  }>;
+  lastSavedSession: number;
+  lastSavedTime: string;
+} {
   logger.debug(`[Parser] parseCategoryList called`);
   logger.debug(`[Parser] responseMessage keys: ${Object.keys(responseMessage).join(', ')}`);
   
@@ -561,7 +565,7 @@ export function parseCategoryList(responseMessage: any): Array<{
   logger.debug(`[Parser] userConfig exists: ${!!userConfig}`);
   if (!userConfig) {
     logger.debug(`[Parser] No m:UserConfiguration found`);
-    return [];
+    return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
   }
 
   logger.debug(`[Parser] userConfig keys: ${Object.keys(userConfig).join(', ')}`);
@@ -570,7 +574,7 @@ export function parseCategoryList(responseMessage: any): Array<{
   logger.debug(`[Parser] xmlDataBase64 exists: ${!!xmlDataBase64}`);
   if (!xmlDataBase64) {
     logger.debug(`[Parser] No XmlData found`);
-    return [];
+    return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
   }
 
   logger.debug(`[Parser] xmlDataBase64 length: ${xmlDataBase64.length}`);
@@ -583,30 +587,35 @@ export function parseCategoryList(responseMessage: any): Array<{
     const parsed = parser.parse(xmlData);
     logger.debug(`[Parser] Parsed XML keys: ${Object.keys(parsed).join(', ')}`);
     
-    // Root element is 'categories' (lowercase), not 'CategoryList'
+    // Root element is 'categories' (lowercase)
     const categoriesRoot = parsed?.['categories'];
     logger.debug(`[Parser] categories root exists: ${!!categoriesRoot}`);
     if (!categoriesRoot) {
       logger.debug(`[Parser] No categories root found`);
       logger.debug(`[Parser] Full parsed object: ${JSON.stringify(parsed).substring(0, 1000)}`);
-      return [];
+      return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
     }
 
     logger.debug(`[Parser] categories root keys: ${Object.keys(categoriesRoot).join(', ')}`);
+    
+    // Parse lastSavedSession and lastSavedTime from root attributes
+    const lastSavedSession = parseInt(categoriesRoot['@_lastSavedSession'] || '0', 10);
+    const lastSavedTime = categoriesRoot['@_lastSavedTime'] || '';
+    logger.debug(`[Parser] lastSavedSession: ${lastSavedSession}, lastSavedTime: ${lastSavedTime}`);
     
     const categories = categoriesRoot['category'];
     logger.debug(`[Parser] categories exists: ${!!categories}`);
     if (!categories) {
       logger.debug(`[Parser] No category array found`);
       logger.debug(`[Parser] categories content: ${JSON.stringify(categoriesRoot).substring(0, 1000)}`);
-      return [];
+      return { categories: [], lastSavedSession, lastSavedTime };
     }
 
     const categoryArray = Array.isArray(categories) ? categories : [categories];
     logger.debug(`[Parser] Found ${categoryArray.length} categories`);
     
     // All attributes have @_ prefix
-    return categoryArray.map((cat: any) => ({
+    const parsedCategories = categoryArray.map((cat: any) => ({
       name: cat['@_name'] || '',
       color: parseInt(cat['@_color'] || '-1', 10),
       guid: cat['@_guid'] || '',
@@ -622,31 +631,37 @@ export function parseCategoryList(responseMessage: any): Array<{
       keyboardShortcut: cat['@_keyboardShortcut'] ? parseInt(cat['@_keyboardShortcut'], 10) : undefined,
       renameOnFirstUse: cat['@_renameOnFirstUse'] ? parseInt(cat['@_renameOnFirstUse'], 10) : undefined,
     }));
+    
+    return { categories: parsedCategories, lastSavedSession, lastSavedTime };
   } catch (error) {
     logger.error('[Parser] Failed to parse category list:', error);
-    return [];
+    return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
   }
 }
 
 /**
  * Build category list XML for SetUserConfiguration.
  */
-export function buildCategoryListXml(categories: Array<{
-  name: string;
-  color: number;
-  guid: string;
-  usageCount?: number;
-  lastSessionUsed?: number;
-  lastTimeUsed?: string;
-  lastTimeUsedNotes?: string;
-  lastTimeUsedJournal?: string;
-  lastTimeUsedContacts?: string;
-  lastTimeUsedTasks?: string;
-  lastTimeUsedCalendar?: string;
-  lastTimeUsedMail?: string;
-  keyboardShortcut?: number;
-  renameOnFirstUse?: number;
-}>): string {
+export function buildCategoryListXml(
+  categories: Array<{
+    name: string;
+    color: number;
+    guid: string;
+    usageCount?: number;
+    lastSessionUsed?: number;
+    lastTimeUsed?: string;
+    lastTimeUsedNotes?: string;
+    lastTimeUsedJournal?: string;
+    lastTimeUsedContacts?: string;
+    lastTimeUsedTasks?: string;
+    lastTimeUsedCalendar?: string;
+    lastTimeUsedMail?: string;
+    keyboardShortcut?: number;
+    renameOnFirstUse?: number;
+  }>,
+  lastSavedSession: number,
+  lastSavedTime: string
+): string {
   const escapeXml = (str: string): string => {
     return str
       .replace(/&/g, '&amp;')
@@ -656,8 +671,6 @@ export function buildCategoryListXml(categories: Array<{
       .replace(/'/g, '&apos;');
   };
 
-  const now = new Date().toISOString().replace(/\.\d{3}Z$/, '');
-  
   const categoryXml = categories
     .map(cat => {
       const usageCount = cat.usageCount ?? 0;
@@ -676,5 +689,5 @@ export function buildCategoryListXml(categories: Array<{
     })
     .join('\n');
   
-  return `<?xml version="1.0"?>\n<categories default="" lastSavedSession="1" lastSavedTime="${now}" xmlns="CategoryList.xsd">\n${categoryXml}\n</categories>`;
+  return `<?xml version="1.0" encoding="utf-8"?>\n<categories default="" lastSavedSession="${lastSavedSession}" lastSavedTime="${lastSavedTime}" xmlns="CategoryList.xsd">\n${categoryXml}\n</categories>`;
 }

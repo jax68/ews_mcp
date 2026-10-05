@@ -109,4 +109,5 @@ export const SOAP_ACTIONS = {
   DeleteAttachment: 'http://schemas.microsoft.com/exchange/services/2006/messages/DeleteAttachment',
   GetUserConfiguration: 'http://schemas.microsoft.com/exchange/services/2006/messages/GetUserConfiguration',
   SetUserConfiguration: 'http://schemas.microsoft.com/exchange/services/2006/messages/SetUserConfiguration',
+  UpdateUserConfiguration: 'http://schemas.microsoft.com/exchange/services/2006/messages/UpdateUserConfiguration',
 } as const;
