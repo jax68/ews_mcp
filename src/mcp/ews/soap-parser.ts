@@ -583,42 +583,44 @@ export function parseCategoryList(responseMessage: any): Array<{
     const parsed = parser.parse(xmlData);
     logger.debug(`[Parser] Parsed XML keys: ${Object.keys(parsed).join(', ')}`);
     
-    const categoryList = parsed?.['CategoryList'];
-    logger.debug(`[Parser] categoryList exists: ${!!categoryList}`);
-    if (!categoryList) {
-      logger.debug(`[Parser] No CategoryList found`);
+    // Root element is 'categories' (lowercase), not 'CategoryList'
+    const categoriesRoot = parsed?.['categories'];
+    logger.debug(`[Parser] categories root exists: ${!!categoriesRoot}`);
+    if (!categoriesRoot) {
+      logger.debug(`[Parser] No categories root found`);
       logger.debug(`[Parser] Full parsed object: ${JSON.stringify(parsed).substring(0, 1000)}`);
       return [];
     }
 
-    logger.debug(`[Parser] categoryList keys: ${Object.keys(categoryList).join(', ')}`);
+    logger.debug(`[Parser] categories root keys: ${Object.keys(categoriesRoot).join(', ')}`);
     
-    const categories = categoryList['category'];
+    const categories = categoriesRoot['category'];
     logger.debug(`[Parser] categories exists: ${!!categories}`);
     if (!categories) {
       logger.debug(`[Parser] No category array found`);
-      logger.debug(`[Parser] categoryList content: ${JSON.stringify(categoryList).substring(0, 1000)}`);
+      logger.debug(`[Parser] categories content: ${JSON.stringify(categoriesRoot).substring(0, 1000)}`);
       return [];
     }
 
     const categoryArray = Array.isArray(categories) ? categories : [categories];
     logger.debug(`[Parser] Found ${categoryArray.length} categories`);
     
+    // All attributes have @_ prefix
     return categoryArray.map((cat: any) => ({
-      name: cat['name'] || '',
-      color: parseInt(cat['color'] || '-1', 10),
-      guid: cat['guid'] || '',
-      usageCount: cat['usageCount'] ? parseInt(cat['usageCount'], 10) : undefined,
-      lastSessionUsed: cat['lastSessionUsed'] ? parseInt(cat['lastSessionUsed'], 10) : undefined,
-      lastTimeUsed: cat['lastTimeUsed'],
-      lastTimeUsedNotes: cat['lastTimeUsedNotes'],
-      lastTimeUsedJournal: cat['lastTimeUsedJournal'],
-      lastTimeUsedContacts: cat['lastTimeUsedContacts'],
-      lastTimeUsedTasks: cat['lastTimeUsedTasks'],
-      lastTimeUsedCalendar: cat['lastTimeUsedCalendar'],
-      lastTimeUsedMail: cat['lastTimeUsedMail'],
-      keyboardShortcut: cat['keyboardShortcut'] ? parseInt(cat['keyboardShortcut'], 10) : undefined,
-      renameOnFirstUse: cat['renameOnFirstUse'] ? parseInt(cat['renameOnFirstUse'], 10) : undefined,
+      name: cat['@_name'] || '',
+      color: parseInt(cat['@_color'] || '-1', 10),
+      guid: cat['@_guid'] || '',
+      usageCount: cat['@_usageCount'] ? parseInt(cat['@_usageCount'], 10) : undefined,
+      lastSessionUsed: cat['@_lastSessionUsed'] ? parseInt(cat['@_lastSessionUsed'], 10) : undefined,
+      lastTimeUsed: cat['@_lastTimeUsed'],
+      lastTimeUsedNotes: cat['@_lastTimeUsedNotes'],
+      lastTimeUsedJournal: cat['@_lastTimeUsedJournal'],
+      lastTimeUsedContacts: cat['@_lastTimeUsedContacts'],
+      lastTimeUsedTasks: cat['@_lastTimeUsedTasks'],
+      lastTimeUsedCalendar: cat['@_lastTimeUsedCalendar'],
+      lastTimeUsedMail: cat['@_lastTimeUsedMail'],
+      keyboardShortcut: cat['@_keyboardShortcut'] ? parseInt(cat['@_keyboardShortcut'], 10) : undefined,
+      renameOnFirstUse: cat['@_renameOnFirstUse'] ? parseInt(cat['@_renameOnFirstUse'], 10) : undefined,
     }));
   } catch (error) {
     logger.error('[Parser] Failed to parse category list:', error);
@@ -670,9 +672,9 @@ export function buildCategoryListXml(categories: Array<{
       const keyboardShortcut = cat.keyboardShortcut ?? 0;
       const renameOnFirstUse = cat.renameOnFirstUse ?? 1;
 
-      return `<category name="${escapeXml(cat.name)}" color="${cat.color}" guid="${escapeXml(cat.guid)}" usageCount="${usageCount}" lastSessionUsed="${lastSessionUsed}" lastTimeUsed="${lastTimeUsed}" lastTimeUsedNotes="${lastTimeUsedNotes}" lastTimeUsedJournal="${lastTimeUsedJournal}" lastTimeUsedContacts="${lastTimeUsedContacts}" lastTimeUsedTasks="${lastTimeUsedTasks}" lastTimeUsedCalendar="${lastTimeUsedCalendar}" lastTimeUsedMail="${lastTimeUsedMail}" keyboardShortcut="${keyboardShortcut}" renameOnFirstUse="${renameOnFirstUse}"/>`;
+      return `\t<category usageCount="${usageCount}" lastSessionUsed="${lastSessionUsed}" renameOnFirstUse="${renameOnFirstUse}" name="${escapeXml(cat.name)}" color="${cat.color}" keyboardShortcut="${keyboardShortcut}" lastTimeUsedNotes="${lastTimeUsedNotes}" lastTimeUsedJournal="${lastTimeUsedJournal}" lastTimeUsedContacts="${lastTimeUsedContacts}" lastTimeUsedTasks="${lastTimeUsedTasks}" lastTimeUsedCalendar="${lastTimeUsedCalendar}" lastTimeUsedMail="${lastTimeUsedMail}" lastTimeUsed="${lastTimeUsed}" guid="${escapeXml(cat.guid)}"/>`;
     })
-    .join('');
+    .join('\n');
   
-  return `<?xml version="1.0" encoding="utf-8"?><CategoryList xmlns="CategoryList.xsd" default="-1" lastSavedSession="1" lastSavedTime="${now}">${categoryXml}</CategoryList>`;
+  return `<?xml version="1.0"?>\n<categories default="" lastSavedSession="1" lastSavedTime="${now}" xmlns="CategoryList.xsd">\n${categoryXml}\n</categories>`;
 }
