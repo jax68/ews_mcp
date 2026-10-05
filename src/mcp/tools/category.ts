@@ -2,7 +2,6 @@ import { SoapClient } from '../ews/soap-client.js';
 import {
   buildGetUserConfiguration,
   buildUpdateUserConfiguration,
-  buildUpdateItemCategories,
 } from '../ews/soap-builder.js';
 import {
   parseSoapResponse,
@@ -229,98 +228,5 @@ export class CategoryTools {
         };
       }
     }
-  }
-
-  /**
-   * Set categories for messages
-   */
-  async setMessagesCategories(args: {
-    ids: string[];
-    categories: string[];
-    mode: 'replace' | 'add' | 'remove';
-    auto_create?: boolean;
-    mailbox?: string;
-  }): Promise<{ created_categories?: string[] }> {
-    logger.debug(`[CategoryTools] setMessagesCategories called with mode: ${args.mode}`);
-
-    const autoCreate = args.auto_create || false;
-    const createdCategories: string[] = [];
-
-    // Get current categories from master list with session info (full format)
-    const { categories: masterCategories, lastSavedSession, lastSavedTime } = await this.listCategoriesFull(args.mailbox);
-    const masterCategoryNames = new Set(masterCategories.map(c => c.name));
-
-    // Check if all requested categories exist
-    const missingCategories = args.categories.filter(c => !masterCategoryNames.has(c));
-
-    if (missingCategories.length > 0) {
-      if (!autoCreate) {
-        throw new Error(
-          `Categories not found in master list: ${missingCategories.join(', ')}. ` +
-          `Create them first using manage_categories or set auto_create=true.`
-        );
-      }
-
-      // Auto-create missing categories
-      logger.debug(`[CategoryTools] Auto-creating categories: ${missingCategories.join(', ')}`);
-      
-      let updatedMasterCategories = [...masterCategories];
-      for (const categoryName of missingCategories) {
-        updatedMasterCategories.push({
-          name: categoryName,
-          color: -1,
-          guid: `{${crypto.randomUUID().toUpperCase()}}`,
-          usageCount: 0,
-          lastSessionUsed: 0,
-          renameOnFirstUse: 1,
-          keyboardShortcut: 0,
-          lastTimeUsedNotes: '1601-01-01T00:00:00.000',
-          lastTimeUsedJournal: '1601-01-01T00:00:00.000',
-          lastTimeUsedContacts: '1601-01-01T00:00:00.000',
-          lastTimeUsedTasks: '1601-01-01T00:00:00.000',
-          lastTimeUsedCalendar: '1601-01-01T00:00:00.000',
-          lastTimeUsedMail: '1601-01-01T00:00:00.000',
-          lastTimeUsed: '1601-01-01T00:00:00.000',
-        });
-        createdCategories.push(categoryName);
-      }
-
-      // Save updated master categories with incremented session
-      const newLastSavedSession = lastSavedSession + 1;
-      const newLastSavedTime = new Date().toISOString().replace(/\.\d{3}Z$/, '');
-      
-      const xmlData = buildCategoryListXml(updatedMasterCategories, newLastSavedSession, newLastSavedTime);
-      const base64Data = Buffer.from(xmlData, 'utf8').toString('base64');
-      const soapBody = buildUpdateUserConfiguration(base64Data, args.mailbox);
-      await this.client.send(soapBody, SOAP_ACTIONS.UpdateUserConfiguration);
-    }
-
-    // Update categories for each message
-    for (const messageId of args.ids) {
-      let finalCategories: string[];
-
-      if (args.mode === 'replace') {
-        finalCategories = args.categories;
-      } else if (args.mode === 'add') {
-        // Get current message categories (need to fetch message first)
-        // For now, we'll use the provided categories as-is
-        // TODO: Implement fetching current categories from message
-        finalCategories = args.categories;
-      } else if (args.mode === 'remove') {
-        // Get current message categories and remove specified ones
-        // For now, we'll set empty categories
-        // TODO: Implement fetching current categories from message
-        finalCategories = [];
-      } else {
-        finalCategories = args.categories;
-      }
-
-      const soapBody = buildUpdateItemCategories(messageId, finalCategories);
-      await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
-    }
-
-    return { 
-      created_categories: createdCategories.length > 0 ? createdCategories : undefined 
-    };
   }
 }
