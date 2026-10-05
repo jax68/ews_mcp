@@ -331,7 +331,6 @@ export class MessageTools {
     success: boolean;
     updated_count: number;
     failed_count: number;
-    invalid_ids: string[];
     results: Array<{
       item_id: string;
       success: boolean;
@@ -362,7 +361,6 @@ export class MessageTools {
         success: false,
         updated_count: 0,
         failed_count: 0,
-        invalid_ids: invalidIds,
         results: [],
       };
     }
@@ -443,7 +441,6 @@ export class MessageTools {
         success: failedCount === 0,
         updated_count: updatedCount,
         failed_count: failedCount,
-        invalid_ids: invalidIds,
         results,
       };
     } else {
@@ -497,7 +494,6 @@ export class MessageTools {
         success: failedCount === 0,
         updated_count: updatedCount,
         failed_count: failedCount,
-        invalid_ids: invalidIds,
         results,
       };
     }
