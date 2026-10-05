@@ -183,7 +183,13 @@ export class CategoryTools {
           throw new Error(`Category '${args.category_name}' not found`);
         }
 
+        // Save old color before changing
+        const oldColorCode = category.color;
+        
         category.color = getCategoryColorCode(args.color);
+        
+        // Store old color for response
+        (category as any)._oldColorCode = oldColorCode;
         break;
       }
     }
@@ -215,10 +221,10 @@ export class CategoryTools {
         return { old_name: args.category_name, new_name: args.new_name };
       case 'change_color': {
         const updatedCategory = updatedCategories.find(c => c.name === args.category_name);
-        const oldColor = categories.find(c => c.name === args.category_name)!.color;
+        const oldColorCode = (updatedCategory as any)._oldColorCode;
         return {
           name: args.category_name,
-          old_color: getCategoryColorName(oldColor),
+          old_color: getCategoryColorName(oldColorCode),
           new_color: getCategoryColorName(updatedCategory!.color),
         };
       }
