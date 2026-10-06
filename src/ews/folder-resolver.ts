@@ -1,0 +1,262 @@
+import { SoapClient } from './soap-client.js';
+import {
+  buildFindFolder,
+  buildGetDistinguishedFolder,
+  buildGetFolder,
+  buildCreateFolder,
+} from './soap-builder.js';
+import {
+  parseSoapResponse,
+  extractResponseMessage,
+  parseFolders,
+  parseFolderInfo,
+} from './soap-parser.js';
+import { parseFolderPath, getWellKnownId, isSingleWellKnown } from './well-known.js';
+import { SOAP_ACTIONS } from './types.js';
+import type { FolderInfo } from '../types.js';
+import { logger } from '../logger.js';
+
+/**
+ * Resolves folder paths to EWS folder IDs and creates paths recursively.
+ * Includes an in-memory cache with TTL.
+ */
+export class FolderResolver {
+  private cache = new Map<string, { id: string; expiresAt: number }>();
+  private cacheTtlMs = 5 * 60 * 1000; // 5 minutes
+
+  constructor(private client: SoapClient) {}
+
+  async resolve(folderPath: string, mailbox?: string): Promise<string> {
+    const cacheKey = `${mailbox || ''}:${folderPath}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.id;
+
+    if (isSingleWellKnown(folderPath)) {
+      const segments = parseFolderPath(folderPath);
+      const distinguished = getWellKnownId(segments[0])!;
+      const id = await this.resolveDistinguishedFolder(distinguished, mailbox);
+      this.setCache(cacheKey, id);
+      return id;
+    }
+
+    const segments = parseFolderPath(folderPath);
+    let currentId = await this.resolveDistinguishedFolder('msgfolderroot', mailbox);
+
+    for (const segment of segments) {
+      const childId = await this.findChildFolder(currentId, segment, mailbox);
+      if (!childId) throw new Error(`Folder path not found: "${folderPath}" (segment "${segment}" not found)`);
+      currentId = childId;
+    }
+
+    this.setCache(cacheKey, currentId);
+    return currentId;
+  }
+
+  async resolveOrCreate(folderPath: string, mailbox?: string): Promise<string> {
+    const cacheKey = `${mailbox || ''}:${folderPath}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.id;
+
+    if (isSingleWellKnown(folderPath)) {
+      const segments = parseFolderPath(folderPath);
+      const distinguished = getWellKnownId(segments[0])!;
+      const id = await this.resolveDistinguishedFolder(distinguished, mailbox);
+      this.setCache(cacheKey, id);
+      return id;
+    }
+
+    const segments = parseFolderPath(folderPath);
+    let currentId = await this.resolveDistinguishedFolder('msgfolderroot', mailbox);
+    let builtPath = '';
+
+    for (const segment of segments) {
+      builtPath = builtPath ? `${builtPath}/${segment}` : segment;
+      let childId = await this.findChildFolder(currentId, segment, mailbox);
+
+      if (!childId) {
+        childId = await this.createChildFolder(currentId, segment, mailbox);
+        this.invalidateCacheForPrefix(`${mailbox || ''}:${builtPath}`);
+      }
+
+      currentId = childId;
+    }
+
+    this.setCache(cacheKey, currentId);
+    return currentId;
+  }
+
+  async listChildren(folderPath: string, mailbox?: string, additionalFields: string[] = [], recursive: boolean = false): Promise<FolderInfo[]> {
+    logger.debug(`[FolderResolver] listChildren called for: ${folderPath}, recursive: ${recursive}`);
+    let parentId: string;
+
+    if (isSingleWellKnown(folderPath)) {
+      const segments = parseFolderPath(folderPath);
+      const distinguished = getWellKnownId(segments[0])!;
+      parentId = await this.resolveDistinguishedFolder(distinguished, mailbox);
+    } else {
+      parentId = await this.resolve(folderPath, mailbox);
+    }
+
+    const fieldsForRequest = recursive && !additionalFields.includes('parent_id')
+      ? [...additionalFields, 'parent_id']
+      : additionalFields;
+    
+    const soapBody = buildFindFolder(parentId, fieldsForRequest, mailbox, recursive);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
+    const parsed = parseSoapResponse(response);
+    const msg = extractResponseMessage(parsed, 'FindFolder');
+    const parentPath = folderPath === 'msgfolderroot' ? '' : folderPath;
+    
+    if (recursive) return this.parseFoldersRecursive(msg, parentPath, parentId, additionalFields);
+    return parseFolders(msg, parentPath, additionalFields);
+  }
+
+  private parseFoldersRecursive(responseMessage: any, parentPath: string, rootFolderId: string, requestedFields: string[]): FolderInfo[] {
+    const rootFolder = responseMessage['m:RootFolder'];
+    if (!rootFolder) return [];
+    const folders = rootFolder['t:Folders']?.['t:Folder'];
+    if (!folders) return [];
+    const arr = Array.isArray(folders) ? folders : [folders];
+    
+    const folderMap = new Map<string, any>();
+    for (const f of arr) {
+      const id = f['t:FolderId']?.['@_Id'];
+      if (id) folderMap.set(id, f);
+    }
+    folderMap.set(rootFolderId, { 't:FolderId': { '@_Id': rootFolderId }, 't:DisplayName': parentPath.split('/').pop() || '' });
+    
+    const pathCache = new Map<string, string>();
+    pathCache.set(rootFolderId, parentPath);
+    
+    const buildPath = (folderId: string): string => {
+      if (pathCache.has(folderId)) return pathCache.get(folderId)!;
+      const folder = folderMap.get(folderId);
+      if (!folder) return '';
+      const parentId = folder['t:ParentFolderId']?.['@_Id'];
+      if (!parentId) return '';
+      const parentPath = buildPath(parentId);
+      const name = folder['t:DisplayName'] || '';
+      const fullPath = parentPath ? `${parentPath}/${name}` : name;
+      pathCache.set(folderId, fullPath);
+      return fullPath;
+    };
+    
+    return arr.map(f => {
+      const id = f['t:FolderId']?.['@_Id'];
+      const path = id ? buildPath(id) : '';
+      return parseFolderInfo(f, path, requestedFields);
+    });
+  }
+
+  private async getRootFolderId(mailbox?: string): Promise<string> {
+    const cacheKey = `${mailbox || ''}:__root_folder_id__`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.id;
+    const rootId = await this.resolveDistinguishedFolder('msgfolderroot', mailbox);
+    this.setCache(cacheKey, rootId);
+    logger.debug(`[FolderResolver] Cached msgfolderroot ID: ${rootId}`);
+    return rootId;
+  }
+
+  async getFolderPath(folderId: string, mailbox?: string): Promise<string> {
+    logger.debug(`[FolderResolver] getFolderPath called for ID: ${folderId}`);
+    const cacheKey = `${mailbox || ''}:__path__:${folderId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.id;
+
+    const pathParts: string[] = [];
+    let currentId = folderId;
+    const visitedIds = new Set<string>();
+    
+    while (currentId && !visitedIds.has(currentId)) {
+      visitedIds.add(currentId);
+      const soapBody = buildGetFolder(currentId, ['parent_id', 'name']);
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'GetFolder');
+      const folders = msg['m:Folders'];
+      if (!folders) break;
+      const folder = folders['t:Folder'];
+      const arr = Array.isArray(folder) ? folder : [folder];
+      const folderData = arr[0];
+      if (!folderData) { logger.error(`[FolderResolver] No folder data found`); break; }
+      const displayName = folderData['t:DisplayName'];
+      const parentId = folderData['t:ParentFolderId']?.['@_Id'];
+      if (!displayName || parentId === currentId) { logger.debug(`[FolderResolver] Reached root, stopping path resolution`); break; }
+      const rootFolderId = await this.getRootFolderId(mailbox);
+      if (currentId === rootFolderId) { logger.debug(`[FolderResolver] Reached msgfolderroot, stopping path resolution`); break; }
+      pathParts.unshift(displayName);
+      if (!parentId) break;
+      currentId = parentId;
+    }
+    
+    const path = pathParts.join('/');
+    logger.info(`[FolderResolver] Resolved path: ${path}`);
+    this.setCache(cacheKey, path);
+    return path;
+  }
+
+  private async resolveDistinguishedFolder(distinguishedId: string, mailbox?: string): Promise<string> {
+    const cacheKey = `${mailbox || ''}:__distinguished__:${distinguishedId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.id;
+    const soapBody = buildGetDistinguishedFolder(distinguishedId, [], mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.GetFolder);
+    const parsed = parseSoapResponse(response);
+    const msg = extractResponseMessage(parsed, 'GetFolder');
+    const folders = msg['m:Folders'];
+    if (!folders) throw new Error(`Cannot resolve distinguished folder: ${distinguishedId}`);
+    const folder = folders['t:Folder'];
+    const arr = Array.isArray(folder) ? folder : [folder];
+    const id = arr[0]?.['t:FolderId']?.['@_Id'];
+    if (!id) throw new Error(`Cannot resolve distinguished folder: ${distinguishedId}`);
+    this.setCache(cacheKey, id);
+    return id;
+  }
+
+  private async findChildFolder(parentId: string, childName: string, mailbox?: string): Promise<string | null> {
+    const soapBody = buildFindFolder(parentId, [], mailbox);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.FindFolder);
+    const parsed = parseSoapResponse(response);
+    const msg = extractResponseMessage(parsed, 'FindFolder');
+    const rootFolder = msg['m:RootFolder'];
+    if (!rootFolder) return null;
+    const folders = rootFolder['t:Folders']?.['t:Folder'];
+    if (!folders) return null;
+    const arr = Array.isArray(folders) ? folders : [folders];
+    const childNameLower = childName.toLowerCase();
+    for (const f of arr) {
+      const displayName = f['t:DisplayName'];
+      if (displayName && displayName.toLowerCase() === childNameLower) return f['t:FolderId']?.['@_Id'] || null;
+    }
+    return null;
+  }
+
+  private async createChildFolder(parentId: string, name: string, mailbox?: string): Promise<string> {
+    const soapBody = buildCreateFolder(name, parentId);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CreateFolder);
+    const parsed = parseSoapResponse(response);
+    const msg = extractResponseMessage(parsed, 'CreateFolder');
+    const folders = msg['m:Folders'];
+    if (!folders) throw new Error(`Failed to create folder: ${name}`);
+    const folder = folders['t:Folder'];
+    const arr = Array.isArray(folder) ? folder : [folder];
+    const id = arr[0]?.['t:FolderId']?.['@_Id'];
+    if (!id) throw new Error(`Failed to create folder: ${name}`);
+    return id;
+  }
+
+  private setCache(key: string, id: string): void {
+    this.cache.set(key, { id, expiresAt: Date.now() + this.cacheTtlMs });
+  }
+
+  private invalidateCacheForPrefix(prefix: string): void {
+    for (const key of this.cache.keys()) {
+      if (key.startsWith(prefix)) this.cache.delete(key);
+    }
+  }
+
+  clearCache(): void {
+    this.cache.clear();
+  }
+}

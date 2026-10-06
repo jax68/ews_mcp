@@ -3,8 +3,10 @@ import { createServer } from './server.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import http from 'http';
-import { VERSION } from './version.js';
 import { logger } from './logger.js';
+import pkg from '../package.json' with { type: 'json' };
+
+const VERSION = pkg.version;
 
 async function main() {
   logger.info(`EWS MCP Server v${VERSION}`);
@@ -29,7 +31,7 @@ async function main() {
   } else {
     // HTTP transport with Streamable HTTP (stateless mode)
     // In stateless mode, create NEW McpServer for EACH request
-    console.log('[MCP] Stateless mode: creating new server per request');
+    logger.info('[MCP] Stateless mode: creating new server per request');
 
     const server = http.createServer(async (req, res) => {
       const url = new URL(req.url || '/', `http://${req.headers.host}`);

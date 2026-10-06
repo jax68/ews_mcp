@@ -391,6 +391,8 @@ export class MessageTools {
       }
     }
 
+    logger.debug(`[MessageTools] updateMessages args.subject: ${JSON.stringify(args.subject)}, args.body: ${JSON.stringify(args.body)}`);
+
     // Step 3: Build batch UpdateItem request
     // For 'remove' and 'append' actions, we need to process each message separately
     if (args.categories && (args.categories_action === 'remove' || args.categories_action === 'append')) {
