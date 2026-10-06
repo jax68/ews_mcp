@@ -253,8 +253,8 @@ export function createServer(config: Config): McpServer {
     'Create and send an email message. By default saves as draft only (just_draft=true). Set just_draft=false to actually send.',
     {
       to: z.array(z.string()).describe('Recipient email addresses'),
-      subject: z.string().describe('Message subject'),
-      body: z.string().describe('Message body'),
+      subject: z.string().optional().describe('Message subject'),
+      body: z.string().optional().describe('Message body'),
       body_type: z.enum(['html', 'text']).default('html').describe('Body format'),
       cc: z.array(z.string()).optional().describe('CC recipients'),
       bcc: z.array(z.string()).optional().describe('BCC recipients'),
