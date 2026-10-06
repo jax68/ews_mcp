@@ -1,0 +1,177 @@
+import axios from 'axios';
+import https from 'https';
+// @ts-ignore - httpntlm has no official TypeScript types
+import httpntlm from 'httpntlm';
+import { Config } from '../config.js';
+import { logger } from '../logger.js';
+
+// Disable SSL certificate verification globally (like curl -k)
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+
+/**
+ * SOAP HTTP client for Exchange Web Services.
+ * Based on working script example.
+ */
+export class SoapClient {
+  private client: any;
+  private ewsUrl: string;
+  private authType: string;
+  private username: string;
+  private password: string;
+  private ntlmCredentials?: { username: string; password: string; domain: string };
+
+  constructor(config: Config) {
+    this.ewsUrl = config.ewsUrl;
+    this.authType = config.ewsAuthType;
+    this.username = config.ewsUsername;
+    this.password = config.ewsPassword;
+
+    logger.info(`[SoapClient] Initialized with auth type: ${config.ewsAuthType}`);
+
+    // Create client based on auth type
+    if (config.ewsAuthType === 'ntlm') {
+      // Parse username for domain (format: DOMAIN\username or just username)
+      let domain = '';
+      let username = config.ewsUsername;
+      if (username.includes('\\')) {
+        const parts = username.split('\\');
+        domain = parts[0];
+        username = parts[1];
+      }
+      
+      // Store credentials for later use
+      this.ntlmCredentials = {
+        username,
+        password: config.ewsPassword,
+        domain,
+      };
+      
+      // Create basic axios client (NTLM will be added dynamically)
+      this.client = axios.create({
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false,
+        }),
+        timeout: 30000,
+      });
+    } else {
+      // Basic auth - use axios with HTTPS agent (ignore SSL errors like curl -k)
+      this.client = axios.create({
+        httpsAgent: new https.Agent({
+          rejectUnauthorized: false,
+        }),
+        timeout: 30000,
+      });
+    }
+  }
+
+  /**
+   * Send a SOAP request to EWS.
+   */
+  async send(soapBody: string, soapAction: string): Promise<string> {
+    const envelope = this.wrapInEnvelope(soapBody);
+
+    logger.debug(`[EWS] SOAPAction: ${soapAction}`);
+    logger.debug(`[EWS] Full envelope:\n${envelope}`);
+
+    // Build request config (like working script)
+    const config: any = {
+      headers: {
+        'Content-Type': 'text/xml; charset=utf-8',
+        'SOAPAction': `"${soapAction}"`,  // SOAPAction MUST be in quotes!
+      },
+    };
+
+    // Add auth based on type
+    if (this.authType === 'basic') {
+      // Use username as-is from .env (no escaping needed)
+      config.auth = {
+        username: this.username,
+        password: this.password,
+      };
+      
+      try {
+        const response = await this.client.post(this.ewsUrl, envelope, config);
+        
+        logger.info(`[EWS] ${soapAction} → ${response.status} OK`);
+        logger.debug(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
+        return response.data;
+      } catch (error: any) {
+        logger.error(`[EWS] Error:`, {
+          message: error.message,
+          status: error.response?.status,
+          statusText: error.response?.statusText,
+        });
+
+        if (error.response) {
+          const body = typeof error.response.data === 'string'
+            ? error.response.data.substring(0, 500)
+            : JSON.stringify(error.response.data)?.substring(0, 500);
+          throw new Error(
+            `EWS SOAP error (${error.response.status}): ${body || error.message}`
+          );
+        }
+        throw new Error(`EWS connection error: ${error.message}`);
+      }
+    } else if (this.authType === 'ntlm') {
+      // Use httpntlm for NTLM authentication
+      try {
+        const response = await new Promise<{ statusCode: number; body: string }>((resolve, reject) => {
+          httpntlm.post({
+            url: this.ewsUrl,
+            username: this.ntlmCredentials!.username,
+            password: this.ntlmCredentials!.password,
+            domain: this.ntlmCredentials!.domain,
+            workstation: '',
+            headers: {
+              'Content-Type': 'text/xml; charset=utf-8',
+              'SOAPAction': `"${soapAction}"`,
+            },
+            body: envelope,
+          }, (err: any, res: any) => {
+            if (err) return reject(err);
+            resolve(res);
+          });
+        });
+        
+        logger.info(`[EWS] ${soapAction} → ${response.statusCode} OK`);
+        logger.debug(`[EWS] Response data (first 500 chars):`, response.body.substring(0, 500));
+        
+        if (response.statusCode !== 200) {
+          throw new Error(`EWS SOAP error (${response.statusCode}): ${response.body.substring(0, 500)}`);
+        }
+        
+        return response.body;
+      } catch (error: any) {
+        logger.error(`[EWS] NTLM Error:`, {
+          message: error.message,
+        });
+        throw new Error(`EWS connection error: ${error.message}`);
+      }
+    } else {
+      throw new Error(`Unsupported auth type: ${this.authType}`);
+    }
+  }
+
+  private wrapInEnvelope(body: string): string {
+    return `<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
+               xmlns:t="http://schemas.microsoft.com/exchange/services/2006/types"
+               xmlns:m="http://schemas.microsoft.com/exchange/services/2006/messages">
+  <soap:Header>
+    <t:RequestServerVersion Version="Exchange2013_SP1"/>
+  </soap:Header>
+  <soap:Body>
+    ${body}
+  </soap:Body>
+</soap:Envelope>`;
+  }
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
