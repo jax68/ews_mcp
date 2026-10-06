@@ -340,7 +340,7 @@ export class MessageTools {
     logger.debug(`[MessageTools] updateMessages called for ${args.ids.length} messages`);
 
     // Step 1: Get ChangeKeys (and current categories if needed) via batch GetItem
-    const needCategories = args.categories && args.categories_action === 'remove';
+    const needCategories = args.categories && (args.categories_action === 'remove' || args.categories_action === 'append');
     const additionalFields = needCategories ? ['categories'] : [];
     
     const getItemSoapBody = buildBatchGetItem(args.ids, additionalFields);
@@ -378,8 +378,8 @@ export class MessageTools {
     if (args.categories) {
       const action = args.categories_action || 'replace';
       
-      if (action === 'remove') {
-        // For each message, we need to remove categories individually
+      if (action === 'remove' || action === 'append') {
+        // For remove and append, we need to get current categories first
         // This will be handled in the batch update loop below
         finalCategories = undefined;
         categoriesAction = undefined;
@@ -390,19 +390,31 @@ export class MessageTools {
     }
 
     // Step 3: Build batch UpdateItem request
-    // For 'remove' action, we need to process each message separately
-    if (args.categories && args.categories_action === 'remove') {
-      // Process each message individually for remove action
+    // For 'remove' and 'append' actions, we need to process each message separately
+    if (args.categories && (args.categories_action === 'remove' || args.categories_action === 'append')) {
+      // Process each message individually for remove/append action
       const results: Array<{ id: string; ok: boolean; error?: string }> = [];
       let updatedCount = 0;
       let failedCount = 0;
 
       for (const item of itemsWithKeys) {
         try {
-          // Calculate final categories by removing specified ones
+          // Get current categories
           const currentCategories = item.categories || [];
-          const categoriesToRemove = new Set(args.categories!);
-          const remainingCategories = currentCategories.filter(c => !categoriesToRemove.has(c));
+          let finalCategoriesForItem: string[];
+
+          if (args.categories_action === 'remove') {
+            // Remove specified categories (case-insensitive)
+            const categoriesToRemove = new Set(args.categories!.map(c => c.toLowerCase()));
+            finalCategoriesForItem = currentCategories.filter(c => !categoriesToRemove.has(c.toLowerCase()));
+          } else if (args.categories_action === 'append') {
+            // Add new categories (case-insensitive check for duplicates)
+            const existingLower = new Set(currentCategories.map(c => c.toLowerCase()));
+            const newCategories = args.categories!.filter(c => !existingLower.has(c.toLowerCase()));
+            finalCategoriesForItem = [...currentCategories, ...newCategories];
+          } else {
+            finalCategoriesForItem = currentCategories;
+          }
 
           const soapBody = buildBatchUpdateItem(
             [{ id: item.id, changeKey: item.changeKey }],
@@ -414,7 +426,7 @@ export class MessageTools {
               cc: args.cc,
               bcc: args.bcc,
               isRead: args.is_read,
-              categories: remainingCategories,
+              categories: finalCategoriesForItem,
               categoriesAction: 'replace',
             }
           );
