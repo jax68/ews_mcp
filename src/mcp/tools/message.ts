@@ -280,8 +280,8 @@ export class MessageTools {
 
   async sendMessage(args: {
     to: string[];
-    subject: string;
-    body: string;
+    subject?: string;
+    body?: string;
     body_type?: BodyType;
     cc?: string[];
     bcc?: string[];
@@ -296,8 +296,8 @@ export class MessageTools {
 
     const soapBody = buildCreateAndSendMessage(
       args.to,
-      args.subject,
-      args.body,
+      args.subject || '',
+      args.body || '',
       bodyType,
       args.cc,
       args.bcc,
@@ -338,6 +338,8 @@ export class MessageTools {
     }>;
   }> {
     logger.debug(`[MessageTools] updateMessages called for ${args.ids.length} messages`);
+    logger.debug(`[MessageTools] updateMessages args.body: ${JSON.stringify(args.body)}, type: ${typeof args.body}`);
+    logger.debug(`[MessageTools] updateMessages args.subject: ${JSON.stringify(args.subject)}, type: ${typeof args.subject}`);
 
     // Step 1: Get ChangeKeys (and current categories if needed) via batch GetItem
     const needCategories = args.categories && (args.categories_action === 'remove' || args.categories_action === 'append');
