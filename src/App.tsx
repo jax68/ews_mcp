@@ -60,7 +60,7 @@ function App() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-1 text-xs rounded bg-green-900/50 text-green-400 border border-green-800">v0.8.1</span>
+            <span className="px-2 py-1 text-xs rounded bg-green-900/50 text-green-400 border border-green-800">v0.8.2</span>
             <span className="px-2 py-1 text-xs rounded bg-blue-900/50 text-blue-400 border border-blue-800">18 tools</span>
           </div>
         </div>
