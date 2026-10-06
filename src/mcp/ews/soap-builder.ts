@@ -555,26 +555,148 @@ export function buildUpdateUserConfiguration(xmlData: string, mailbox?: string):
   </m:UpdateUserConfiguration>`;
 }
 
-export function buildUpdateItemCategories(itemId: string, categories: string[]): string {
-  const categoriesXml = categories
-    .map(cat => `<t:String>${escapeXml(cat)}</t:String>`)
-    .join('');
+/**
+ * Build batch GetItem request to retrieve ChangeKeys and current categories
+ */
+export function buildBatchGetItem(itemIds: string[], additionalFields: string[] = []): string {
+  const props = buildAdditionalProperties(additionalFields);
+  
+  const itemIdsXml = itemIds.map(id => `<t:ItemId Id="${escapeXml(id)}"/>`).join('\n      ');
 
-  return `<m:UpdateItem ConflictResolution="AutoResolve" MessageDisposition="SaveOnly">
-    <m:ItemChanges>
-      <t:ItemChange>
-        <t:ItemId Id="${escapeXml(itemId)}"/>
-        <t:Updates>
-          <t:SetItemField>
+  return `<m:GetItem>
+    <m:ItemShape>
+      <t:BaseShape>IdOnly</t:BaseShape>
+      ${props}
+    </m:ItemShape>
+    <m:ItemIds>
+      ${itemIdsXml}
+    </m:ItemIds>
+  </m:GetItem>`;
+}
+
+/**
+ * Build batch UpdateItem request with support for categories operations
+ */
+export function buildBatchUpdateItem(
+  items: Array<{ id: string; changeKey: string }>,
+  updates: {
+    subject?: string;
+    body?: string;
+    bodyType?: BodyType;
+    to?: string[];
+    cc?: string[];
+    bcc?: string[];
+    isRead?: boolean;
+    categories?: string[];
+    categoriesAction?: 'replace' | 'append';
+  }
+): string {
+  const itemChanges = items.map(item => {
+    const updateBlocks: string[] = [];
+
+    // Subject update (always SetItemField)
+    if (updates.subject !== undefined) {
+      updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="message:Subject"/>
+            <t:Message>
+              <t:Subject>${escapeXml(updates.subject)}</t:Subject>
+            </t:Message>
+          </t:SetItemField>`);
+    }
+
+    // Body update (always SetItemField)
+    if (updates.body !== undefined) {
+      const bodyType = updates.bodyType === 'text' ? 'Text' : 'HTML';
+      updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="item:Body"/>
+            <t:Message>
+              <t:Body BodyType="${bodyType}">${escapeXml(updates.body)}</t:Body>
+            </t:Message>
+          </t:SetItemField>`);
+    }
+
+    // To recipients (always SetItemField)
+    if (updates.to !== undefined) {
+      const toXml = updates.to.map(addr => `<t:Mailbox><t:EmailAddress>${escapeXml(addr)}</t:EmailAddress></t:Mailbox>`).join('');
+      updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="message:ToRecipients"/>
+            <t:Message>
+              <t:ToRecipients>${toXml}</t:ToRecipients>
+            </t:Message>
+          </t:SetItemField>`);
+    }
+
+    // CC recipients (always SetItemField)
+    if (updates.cc !== undefined) {
+      const ccXml = updates.cc.map(addr => `<t:Mailbox><t:EmailAddress>${escapeXml(addr)}</t:EmailAddress></t:Mailbox>`).join('');
+      updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="message:CcRecipients"/>
+            <t:Message>
+              <t:CcRecipients>${ccXml}</t:CcRecipients>
+            </t:Message>
+          </t:SetItemField>`);
+    }
+
+    // BCC recipients (always SetItemField)
+    if (updates.bcc !== undefined) {
+      const bccXml = updates.bcc.map(addr => `<t:Mailbox><t:EmailAddress>${escapeXml(addr)}</t:EmailAddress></t:Mailbox>`).join('');
+      updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="message:BccRecipients"/>
+            <t:Message>
+              <t:BccRecipients>${bccXml}</t:BccRecipients>
+            </t:Message>
+          </t:SetItemField>`);
+    }
+
+    // IsRead (always SetItemField)
+    if (updates.isRead !== undefined) {
+      updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="message:IsRead"/>
+            <t:Message>
+              <t:IsRead>${updates.isRead}</t:IsRead>
+            </t:Message>
+          </t:SetItemField>`);
+    }
+
+    // Categories update (depends on categoriesAction)
+    if (updates.categories !== undefined) {
+      const categoriesXml = updates.categories
+        .map(cat => `<t:String>${escapeXml(cat)}</t:String>`)
+        .join('');
+
+      if (updates.categoriesAction === 'append') {
+        updateBlocks.push(`<t:AppendToItemField>
             <t:FieldURI FieldURI="item:Categories"/>
             <t:Message>
               <t:Categories>
                 ${categoriesXml}
               </t:Categories>
             </t:Message>
-          </t:SetItemField>
+          </t:AppendToItemField>`);
+      } else {
+        // replace (default)
+        updateBlocks.push(`<t:SetItemField>
+            <t:FieldURI FieldURI="item:Categories"/>
+            <t:Message>
+              <t:Categories>
+                ${categoriesXml}
+              </t:Categories>
+            </t:Message>
+          </t:SetItemField>`);
+      }
+    }
+
+    return `<t:ItemChange>
+        <t:ItemId Id="${escapeXml(item.id)}" ChangeKey="${escapeXml(item.changeKey)}"/>
+        <t:Updates>
+          ${updateBlocks.join('\n          ')}
         </t:Updates>
-      </t:ItemChange>
+      </t:ItemChange>`;
+  }).join('\n    ');
+
+  return `<m:UpdateItem ConflictResolution="AutoResolve" MessageDisposition="SaveOnly" SendMeetingInvitationsOrCancellations="SendToNone">
+    <m:ItemChanges>
+    ${itemChanges}
     </m:ItemChanges>
   </m:UpdateItem>`;
 }

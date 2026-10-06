@@ -522,6 +522,99 @@ export function parseUpdatedItemId(responseMessage: any): string {
 }
 
 /**
+ * Parse batch GetItem response to extract IDs, ChangeKeys, and categories
+ */
+export function parseBatchGetItemResponse(responseMessage: any): Array<{
+  id: string;
+  changeKey: string;
+  categories?: string[];
+}> {
+  const responseMessages = responseMessage['m:ResponseMessages'];
+  if (!responseMessages) return [];
+
+  const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
+  if (!getItemResponseMessages) return [];
+
+  const messageArray = Array.isArray(getItemResponseMessages) 
+    ? getItemResponseMessages 
+    : [getItemResponseMessages];
+
+  const result: Array<{ id: string; changeKey: string; categories?: string[] }> = [];
+
+  for (const msg of messageArray) {
+    if (msg['@_ResponseClass'] !== 'Success') {
+      continue;
+    }
+
+    const items = msg['m:Items'];
+    if (!items) continue;
+
+    const message = items['t:Message'];
+    if (!message) continue;
+
+    const msgArray = Array.isArray(message) ? message : [message];
+    const item = msgArray[0];
+    if (!item) continue;
+
+    const id = item['t:ItemId']?.['@_Id'] || '';
+    const changeKey = item['t:ItemId']?.['@_ChangeKey'] || '';
+
+    // Parse categories if present
+    let categories: string[] | undefined;
+    if (item['t:Categories']) {
+      const categoryStrings = item['t:Categories']['t:String'];
+      if (categoryStrings) {
+        categories = Array.isArray(categoryStrings) ? categoryStrings : [categoryStrings];
+      }
+    }
+
+    result.push({ id, changeKey, categories });
+  }
+
+  return result;
+}
+
+/**
+ * Parse batch UpdateItem response
+ */
+export function parseBatchUpdateResponse(
+  responseMessage: any,
+  originalIds: string[]
+): Array<{
+  itemId: string;
+  success: boolean;
+  error?: string;
+}> {
+  const responseMessages = responseMessage['m:ResponseMessages'];
+  if (!responseMessages) {
+    // If no ResponseMessages, return all as failed
+    return originalIds.map(id => ({ itemId: id, success: false, error: 'No response messages' }));
+  }
+
+  const updateItemResponseMessages = responseMessages['m:UpdateItemResponseMessage'];
+  if (!updateItemResponseMessages) {
+    return originalIds.map(id => ({ itemId: id, success: false, error: 'No update response messages' }));
+  }
+
+  const messageArray = Array.isArray(updateItemResponseMessages) 
+    ? updateItemResponseMessages 
+    : [updateItemResponseMessages];
+
+  return messageArray.map((msg: any, index: number) => {
+    const itemId = originalIds[index] || '';
+    const isSuccess = msg['@_ResponseClass'] === 'Success';
+
+    if (isSuccess) {
+      return { itemId, success: true };
+    } else {
+      const errorCode = msg['m:ResponseCode'] || 'Unknown error';
+      const errorMessage = msg['m:MessageText'] || '';
+      return { itemId, success: false, error: `${errorCode}: ${errorMessage}` };
+    }
+  });
+}
+
+/**
  * Parse moved/copied folder ID from MoveFolder/CopyFolder response.
  */
 export function parseMovedFolderId(responseMessage: any): string {

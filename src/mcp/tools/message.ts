@@ -4,8 +4,10 @@ import {
   buildFindItem,
   buildGetItem,
   buildGetItems,
+  buildBatchGetItem,
   buildCreateAndSendMessage,
   buildUpdateItem,
+  buildBatchUpdateItem,
   buildDeleteItem,
   buildMoveItem,
   buildCopyItem,
@@ -20,6 +22,8 @@ import {
   parseCreatedItemIds,
   parseMovedItemId,
   parseUpdatedItemId,
+  parseBatchGetItemResponse,
+  parseBatchUpdateResponse,
 } from '../ews/soap-parser.js';
 import { IMPORTANCE_MAP, SOAP_ACTIONS } from '../ews/types.js';
 import {
@@ -320,25 +324,179 @@ export class MessageTools {
     cc?: string[];
     bcc?: string[];
     is_read?: boolean;
+    categories?: string[];
+    categories_action?: 'replace' | 'append' | 'remove';
     mailbox?: string;
-  }): Promise<{}> {
-    // Process each message individually (EWS UpdateItem doesn't support batch)
-    for (const messageId of args.ids) {
-      const soapBody = buildUpdateItem(messageId, {
-        subject: args.subject,
-        body: args.body,
-        bodyType: args.body_type,
-        to: args.to,
-        cc: args.cc,
-        bcc: args.bcc,
-        isRead: args.is_read,
-      });
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
-      const parsed = parseSoapResponse(response);
-      extractResponseMessage(parsed, 'UpdateItem');
+  }): Promise<{
+    success: boolean;
+    updated_count: number;
+    failed_count: number;
+    results: Array<{
+      item_id: string;
+      success: boolean;
+      error?: string;
+    }>;
+  }> {
+    logger.debug(`[MessageTools] updateMessages called for ${args.ids.length} messages`);
+
+    // Step 1: Get ChangeKeys (and current categories if needed) via batch GetItem
+    const needCategories = args.categories && args.categories_action === 'remove';
+    const additionalFields = needCategories ? ['categories'] : [];
+    
+    const getItemSoapBody = buildBatchGetItem(args.ids, additionalFields);
+    const getItemResponse = await this.client.send(getItemSoapBody, SOAP_ACTIONS.GetItem);
+    const getItemParsed = parseSoapResponse(getItemResponse);
+    const getItemMsg = extractResponseMessage(getItemParsed, 'GetItem');
+    
+    const itemsWithKeys = parseBatchGetItemResponse(getItemMsg);
+    
+    // Separate valid and invalid IDs
+    const validIds = new Set(itemsWithKeys.map(item => item.id));
+    const invalidIds = args.ids.filter(id => !validIds.has(id));
+    
+    logger.debug(`[MessageTools] Valid IDs: ${itemsWithKeys.length}, Invalid IDs: ${invalidIds.length}`);
+    
+    if (itemsWithKeys.length === 0) {
+      return {
+        success: false,
+        updated_count: 0,
+        failed_count: 0,
+        results: [],
+      };
     }
 
-    return {};
+    // Step 2: Prepare categories based on action
+    let finalCategories: string[] | undefined;
+    let categoriesAction: 'replace' | 'append' | undefined;
+
+    if (args.categories) {
+      const action = args.categories_action || 'replace';
+      
+      if (action === 'remove') {
+        // For each message, we need to remove categories individually
+        // This will be handled in the batch update loop below
+        finalCategories = undefined;
+        categoriesAction = undefined;
+      } else {
+        finalCategories = args.categories;
+        categoriesAction = action;
+      }
+    }
+
+    // Step 3: Build batch UpdateItem request
+    // For 'remove' action, we need to process each message separately
+    if (args.categories && args.categories_action === 'remove') {
+      // Process each message individually for remove action
+      const results: Array<{ item_id: string; success: boolean; error?: string }> = [];
+      let updatedCount = 0;
+      let failedCount = 0;
+
+      for (const item of itemsWithKeys) {
+        try {
+          // Calculate final categories by removing specified ones
+          const currentCategories = item.categories || [];
+          const categoriesToRemove = new Set(args.categories!);
+          const remainingCategories = currentCategories.filter(c => !categoriesToRemove.has(c));
+
+          const soapBody = buildBatchUpdateItem(
+            [{ id: item.id, changeKey: item.changeKey }],
+            {
+              subject: args.subject,
+              body: args.body,
+              bodyType: args.body_type,
+              to: args.to,
+              cc: args.cc,
+              bcc: args.bcc,
+              isRead: args.is_read,
+              categories: remainingCategories,
+              categoriesAction: 'replace',
+            }
+          );
+
+          const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
+          const parsed = parseSoapResponse(response);
+          const msg = extractResponseMessage(parsed, 'UpdateItem');
+          const updateResults = parseBatchUpdateResponse(msg, [item.id]);
+
+          if (updateResults[0]?.success) {
+            results.push({ item_id: item.id, success: true });
+            updatedCount++;
+          } else {
+            results.push({ item_id: item.id, success: false, error: updateResults[0]?.error });
+            failedCount++;
+          }
+        } catch (error: any) {
+          results.push({ item_id: item.id, success: false, error: error.message });
+          failedCount++;
+        }
+      }
+
+      // Add invalid IDs to results
+      for (const invalidId of invalidIds) {
+        results.push({ item_id: invalidId, success: false, error: 'Invalid ID or access denied' });
+        failedCount++;
+      }
+
+      return {
+        success: failedCount === 0,
+        updated_count: updatedCount,
+        failed_count: failedCount,
+        results,
+      };
+    } else {
+      // For replace/append actions, we can do a single batch update
+      const soapBody = buildBatchUpdateItem(
+        itemsWithKeys,
+        {
+          subject: args.subject,
+          body: args.body,
+          bodyType: args.body_type,
+          to: args.to,
+          cc: args.cc,
+          bcc: args.bcc,
+          isRead: args.is_read,
+          categories: finalCategories,
+          categoriesAction: categoriesAction,
+        }
+      );
+
+      const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
+      const parsed = parseSoapResponse(response);
+      const msg = extractResponseMessage(parsed, 'UpdateItem');
+      
+      const updateResults = parseBatchUpdateResponse(msg, itemsWithKeys.map(i => i.id));
+
+      // Build results array
+      const results: Array<{ item_id: string; success: boolean; error?: string }> = [];
+      let updatedCount = 0;
+      let failedCount = 0;
+
+      for (const result of updateResults) {
+        results.push({
+          item_id: result.itemId,
+          success: result.success,
+          error: result.error,
+        });
+        if (result.success) {
+          updatedCount++;
+        } else {
+          failedCount++;
+        }
+      }
+
+      // Add invalid IDs to results
+      for (const invalidId of invalidIds) {
+        results.push({ item_id: invalidId, success: false, error: 'Invalid ID or access denied' });
+        failedCount++;
+      }
+
+      return {
+        success: failedCount === 0,
+        updated_count: updatedCount,
+        failed_count: failedCount,
+        results,
+      };
+    }
   }
 
   async deleteMessages(args: {

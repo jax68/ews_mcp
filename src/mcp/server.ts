@@ -284,6 +284,8 @@ export function createServer(config: Config): McpServer {
       cc: z.array(z.string()).optional().describe('New CC recipients'),
       bcc: z.array(z.string()).optional().describe('New BCC recipients'),
       is_read: z.boolean().optional().describe('Mark as read/unread'),
+      categories: z.array(z.string()).optional().describe('Category names'),
+      categories_action: z.enum(['replace', 'append', 'remove']).default('replace').describe('How to apply categories: replace (set exactly these), append (add to existing), remove (remove from existing). Default: replace'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
@@ -448,26 +450,6 @@ export function createServer(config: Config): McpServer {
           const result = await categoryTools.manageCategories(args as any);
           return successResponse(result);
         }
-      } catch (e: any) {
-        return errorResponse(e);
-      }
-    }
-  );
-
-  server.tool(
-    'set_messages_categories',
-    'Set categories for one or more messages. Can add, remove, or replace categories. Optionally auto-create missing categories in master list.',
-    {
-      ids: z.array(z.string()).describe('Message IDs'),
-      categories: z.array(z.string()).describe('Category names'),
-      mode: z.enum(['replace', 'add', 'remove']).default('replace').describe('How to apply categories: replace (set exactly these), add (add to existing), remove (remove from existing)'),
-      auto_create: z.boolean().default(false).describe('Auto-create missing categories in master list'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
-    },
-    async (args) => {
-      try {
-        const result = await categoryTools.setMessagesCategories(args);
-        return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
       }
