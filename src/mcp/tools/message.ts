@@ -346,9 +346,8 @@ export class MessageTools {
     const getItemSoapBody = buildBatchGetItem(args.ids, additionalFields);
     const getItemResponse = await this.client.send(getItemSoapBody, SOAP_ACTIONS.GetItem);
     const getItemParsed = parseSoapResponse(getItemResponse);
-    const getItemMsg = extractResponseMessage(getItemParsed, 'GetItem');
     
-    const itemsWithKeys = parseBatchGetItemResponse(getItemMsg);
+    const itemsWithKeys = parseBatchGetItemResponse(getItemParsed);
     
     // Separate valid and invalid IDs
     const validIds = new Set(itemsWithKeys.map(item => item.id));

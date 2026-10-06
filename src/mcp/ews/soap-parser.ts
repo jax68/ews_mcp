@@ -524,12 +524,22 @@ export function parseUpdatedItemId(responseMessage: any): string {
 /**
  * Parse batch GetItem response to extract IDs, ChangeKeys, and categories
  */
-export function parseBatchGetItemResponse(responseMessage: any): Array<{
+export function parseBatchGetItemResponse(parsed: any): Array<{
   id: string;
   changeKey: string;
   categories?: string[];
 }> {
-  const responseMessages = responseMessage['m:ResponseMessages'];
+  // Extract GetItemResponse from full SOAP response structure
+  const envelope = parsed?.['s:Envelope'];
+  if (!envelope) return [];
+
+  const body = envelope?.['s:Body'];
+  if (!body) return [];
+
+  const getItemResponse = body['m:GetItemResponse'];
+  if (!getItemResponse) return [];
+
+  const responseMessages = getItemResponse['m:ResponseMessages'];
   if (!responseMessages) return [];
 
   const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
