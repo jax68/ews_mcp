@@ -328,12 +328,12 @@ export class MessageTools {
     categories_action?: 'replace' | 'append' | 'remove';
     mailbox?: string;
   }): Promise<{
-    success: boolean;
+    ok: boolean;
     updated_count: number;
     failed_count: number;
     results: Array<{
-      item_id: string;
-      success: boolean;
+      id: string;
+      ok: boolean;
       error?: string;
     }>;
   }> {
@@ -357,11 +357,18 @@ export class MessageTools {
     logger.debug(`[MessageTools] Valid IDs: ${itemsWithKeys.length}, Invalid IDs: ${invalidIds.length}`);
     
     if (itemsWithKeys.length === 0) {
+      // All IDs are invalid
+      const results = invalidIds.map(id => ({
+        id,
+        ok: false,
+        error: 'Invalid ID or access denied',
+      }));
+      
       return {
-        success: false,
+        ok: false,
         updated_count: 0,
-        failed_count: 0,
-        results: [],
+        failed_count: invalidIds.length,
+        results,
       };
     }
 
@@ -387,7 +394,7 @@ export class MessageTools {
     // For 'remove' action, we need to process each message separately
     if (args.categories && args.categories_action === 'remove') {
       // Process each message individually for remove action
-      const results: Array<{ item_id: string; success: boolean; error?: string }> = [];
+      const results: Array<{ id: string; ok: boolean; error?: string }> = [];
       let updatedCount = 0;
       let failedCount = 0;
 
@@ -419,26 +426,26 @@ export class MessageTools {
           const updateResults = parseBatchUpdateResponse(msg, [item.id]);
 
           if (updateResults[0]?.success) {
-            results.push({ item_id: item.id, success: true });
+            results.push({ id: item.id, ok: true });
             updatedCount++;
           } else {
-            results.push({ item_id: item.id, success: false, error: updateResults[0]?.error });
+            results.push({ id: item.id, ok: false, error: updateResults[0]?.error });
             failedCount++;
           }
         } catch (error: any) {
-          results.push({ item_id: item.id, success: false, error: error.message });
+          results.push({ id: item.id, ok: false, error: error.message });
           failedCount++;
         }
       }
 
       // Add invalid IDs to results
       for (const invalidId of invalidIds) {
-        results.push({ item_id: invalidId, success: false, error: 'Invalid ID or access denied' });
+        results.push({ id: invalidId, ok: false, error: 'Invalid ID or access denied' });
         failedCount++;
       }
 
       return {
-        success: failedCount === 0,
+        ok: failedCount === 0,
         updated_count: updatedCount,
         failed_count: failedCount,
         results,
@@ -467,14 +474,14 @@ export class MessageTools {
       const updateResults = parseBatchUpdateResponse(msg, itemsWithKeys.map(i => i.id));
 
       // Build results array
-      const results: Array<{ item_id: string; success: boolean; error?: string }> = [];
+      const results: Array<{ id: string; ok: boolean; error?: string }> = [];
       let updatedCount = 0;
       let failedCount = 0;
 
       for (const result of updateResults) {
         results.push({
-          item_id: result.itemId,
-          success: result.success,
+          id: result.itemId,
+          ok: result.success,
           error: result.error,
         });
         if (result.success) {
@@ -486,12 +493,12 @@ export class MessageTools {
 
       // Add invalid IDs to results
       for (const invalidId of invalidIds) {
-        results.push({ item_id: invalidId, success: false, error: 'Invalid ID or access denied' });
+        results.push({ id: invalidId, ok: false, error: 'Invalid ID or access denied' });
         failedCount++;
       }
 
       return {
-        success: failedCount === 0,
+        ok: failedCount === 0,
         updated_count: updatedCount,
         failed_count: failedCount,
         results,
