@@ -278,7 +278,9 @@ export function createServer(config: Config): McpServer {
     {
       ids: z.array(z.string()).describe('Message IDs to update'),
       subject: z.string().optional().describe('New subject'),
+      clear_subject: z.boolean().optional().describe('Clear subject (set to empty string)'),
       body: z.string().optional().describe('New body'),
+      clear_body: z.boolean().optional().describe('Clear body (set to empty string)'),
       body_type: z.enum(['html', 'text']).optional().describe('Body format'),
       to: z.array(z.string()).optional().describe('New To recipients'),
       cc: z.array(z.string()).optional().describe('New CC recipients'),

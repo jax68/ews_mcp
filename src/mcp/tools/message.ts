@@ -318,7 +318,9 @@ export class MessageTools {
   async updateMessages(args: {
     ids: string[];
     subject?: string;
+    clear_subject?: boolean;
     body?: string;
+    clear_body?: boolean;
     body_type?: BodyType;
     to?: string[];
     cc?: string[];
@@ -339,7 +341,9 @@ export class MessageTools {
   }> {
     logger.debug(`[MessageTools] updateMessages called for ${args.ids.length} messages`);
     logger.debug(`[MessageTools] updateMessages args.body: ${JSON.stringify(args.body)}, type: ${typeof args.body}`);
+    logger.debug(`[MessageTools] updateMessages args.clear_body: ${args.clear_body}`);
     logger.debug(`[MessageTools] updateMessages args.subject: ${JSON.stringify(args.subject)}, type: ${typeof args.subject}`);
+    logger.debug(`[MessageTools] updateMessages args.clear_subject: ${args.clear_subject}`);
 
     // Step 1: Get ChangeKeys (and current categories if needed) via batch GetItem
     const needCategories = args.categories && (args.categories_action === 'remove' || args.categories_action === 'append');
@@ -391,6 +395,12 @@ export class MessageTools {
       }
     }
 
+    // Step 2.5: Handle clear flags for subject and body
+    const finalSubject = args.clear_subject ? '' : args.subject;
+    const finalBody = args.clear_body ? '' : args.body;
+    
+    logger.debug(`[MessageTools] finalSubject: ${JSON.stringify(finalSubject)}, finalBody: ${JSON.stringify(finalBody)}`);
+
     // Step 3: Build batch UpdateItem request
     // For 'remove' and 'append' actions, we need to process each message separately
     if (args.categories && (args.categories_action === 'remove' || args.categories_action === 'append')) {
@@ -421,8 +431,8 @@ export class MessageTools {
           const soapBody = buildBatchUpdateItem(
             [{ id: item.id, changeKey: item.changeKey }],
             {
-              subject: args.subject,
-              body: args.body,
+              subject: finalSubject,
+              body: finalBody,
               bodyType: args.body_type,
               to: args.to,
               cc: args.cc,
@@ -467,8 +477,8 @@ export class MessageTools {
       const soapBody = buildBatchUpdateItem(
         itemsWithKeys,
         {
-          subject: args.subject,
-          body: args.body,
+          subject: finalSubject,
+          body: finalBody,
           bodyType: args.body_type,
           to: args.to,
           cc: args.cc,
