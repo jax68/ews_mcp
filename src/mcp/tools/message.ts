@@ -421,8 +421,7 @@ export class MessageTools {
 
           const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
           const parsed = parseSoapResponse(response);
-          const msg = extractResponseMessage(parsed, 'UpdateItem');
-          const updateResults = parseBatchUpdateResponse(msg, [item.id]);
+          const updateResults = parseBatchUpdateResponse(parsed, [item.id]);
 
           if (updateResults[0]?.success) {
             results.push({ id: item.id, ok: true });
@@ -468,9 +467,8 @@ export class MessageTools {
 
       const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
       const parsed = parseSoapResponse(response);
-      const msg = extractResponseMessage(parsed, 'UpdateItem');
       
-      const updateResults = parseBatchUpdateResponse(msg, itemsWithKeys.map(i => i.id));
+      const updateResults = parseBatchUpdateResponse(parsed, itemsWithKeys.map(i => i.id));
 
       // Build results array
       const results: Array<{ id: string; ok: boolean; error?: string }> = [];

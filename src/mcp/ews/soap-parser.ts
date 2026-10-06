@@ -588,16 +588,31 @@ export function parseBatchGetItemResponse(parsed: any): Array<{
  * Parse batch UpdateItem response
  */
 export function parseBatchUpdateResponse(
-  responseMessage: any,
+  parsed: any,
   originalIds: string[]
 ): Array<{
   itemId: string;
   success: boolean;
   error?: string;
 }> {
-  const responseMessages = responseMessage['m:ResponseMessages'];
+  // Extract UpdateItemResponse from full SOAP response structure
+  const envelope = parsed?.['s:Envelope'];
+  if (!envelope) {
+    return originalIds.map(id => ({ itemId: id, success: false, error: 'No SOAP envelope' }));
+  }
+
+  const body = envelope?.['s:Body'];
+  if (!body) {
+    return originalIds.map(id => ({ itemId: id, success: false, error: 'No SOAP body' }));
+  }
+
+  const updateItemResponse = body['m:UpdateItemResponse'];
+  if (!updateItemResponse) {
+    return originalIds.map(id => ({ itemId: id, success: false, error: 'No UpdateItemResponse' }));
+  }
+
+  const responseMessages = updateItemResponse['m:ResponseMessages'];
   if (!responseMessages) {
-    // If no ResponseMessages, return all as failed
     return originalIds.map(id => ({ itemId: id, success: false, error: 'No response messages' }));
   }
 
