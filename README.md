@@ -55,11 +55,11 @@ export EWS_USERNAME=DOMAIN\\user
 export EWS_PASSWORD=secret
 export EWS_AUTH_TYPE=ntlm
 
-# Run via stdio
-npx tsc -p tsconfig.mcp.json && node dist/mcp/index.js
+# Build and run via stdio
+npm run build && npm start
 
 # Or run via HTTP
-MCP_TRANSPORT=http node dist/mcp/index.js
+MCP_TRANSPORT=http npm start
 ```
 
 ## Configuration
@@ -76,38 +76,46 @@ MCP_TRANSPORT=http node dist/mcp/index.js
 
 ## Available Tools
 
+Detailed API documentation is available in [docs/API.md](docs/API.md).
+
 ### Folder Tools (7)
 
 | Tool | Description |
 |------|-------------|
-| `list_folders` | List child folders of a path |
-| `create_folder` | Create folder (recursively creates parents) |
-| `rename_folder` | Rename a folder |
-| `delete_folder` | Delete a folder |
-| `empty_folder` | Remove all items from a folder |
-| `move_folder` | Move folder to destination |
-| `copy_folder` | Copy folder to destination |
+| [list_folders](docs/API.md#list_folders) | List child folders of a path |
+| [create_folder](docs/API.md#create_folder) | Create folder (recursively creates parents) |
+| [rename_folder](docs/API.md#rename_folder) | Rename a folder |
+| [delete_folder](docs/API.md#delete_folder) | Delete a folder |
+| [empty_folder](docs/API.md#empty_folder) | Remove all items from a folder |
+| [move_folder](docs/API.md#move_folder) | Move folder to destination |
+| [copy_folder](docs/API.md#copy_folder) | Copy folder to destination |
 
 ### Message Tools (8)
 
 | Tool | Description |
 |------|-------------|
-| `search_messages` | Search messages using AQS query |
-| `get_message` | Get full message by ID |
-| `send_message` | Create and send message (or draft) |
-| `update_message` | Update message fields |
-| `delete_message` | Delete a message |
-| `move_message` | Move message to folder |
-| `copy_message` | Copy message to folder |
-| `mark_as_junk` | Mark messages as junk/not junk |
+| [search_messages](docs/API.md#search_messages) | Search messages using AQS query |
+| [get_messages](docs/API.md#get_messages) | Get one or more messages by IDs |
+| [send_message](docs/API.md#send_message) | Create and send message (or draft) |
+| [update_messages](docs/API.md#update_messages) | Update one or more messages |
+| [delete_messages](docs/API.md#delete_messages) | Delete one or more messages |
+| [move_messages](docs/API.md#move_messages) | Move messages to folder |
+| [copy_messages](docs/API.md#copy_messages) | Copy messages to folder |
+| [mark_as_junk](docs/API.md#mark_as_junk) | Mark messages as junk/not junk |
 
 ### Attachment Tools (3)
 
 | Tool | Description |
 |------|-------------|
-| `get_attachment` | Download attachment (base64) |
-| `create_attachment` | Add attachments to a message |
-| `delete_attachment` | Remove attachments |
+| [get_attachment](docs/API.md#get_attachment) | Download attachment (base64) |
+| [create_attachment](docs/API.md#create_attachment) | Add attachments to a message |
+| [delete_attachment](docs/API.md#delete_attachment) | Remove attachments |
+
+### Category Tools (1)
+
+| Tool | Description |
+|------|-------------|
+| [manage_categories](docs/API.md#manage_categories) | Manage master category list (list, add, remove, rename, change color) |
 
 ## Folder Paths
 

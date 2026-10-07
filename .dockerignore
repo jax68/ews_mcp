@@ -5,9 +5,4 @@ dist
 .git
 .gitignore
 docker-compose.yml
-index.html
-src/App.tsx
-src/main.tsx
-src/index.css
-vite.config.js
-tsconfig.json
+Makefile
