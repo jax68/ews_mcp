@@ -36,43 +36,31 @@ export function parseSoapResponse(xml: string): any {
 }
 
 export function extractResponseMessage(parsed: any, operationName: string): any {
-  logger.debug(`[Parser] extractResponseMessage called for ${operationName}`);
-  
   const envelope = parsed?.['s:Envelope'];
   if (!envelope) {
-    logger.error(`[Parser] No s:Envelope found`);
     throw new Error('Invalid SOAP response: no s:Envelope');
   }
-  logger.debug(`[Parser] Found s:Envelope`);
 
   const body = envelope?.['s:Body'];
   if (!body) {
-    logger.error(`[Parser] No s:Body found`);
     throw new Error('Invalid SOAP response: no s:Body');
   }
-  logger.debug(`[Parser] Found s:Body`);
 
   const responseKey = `m:${operationName}Response`;
   const response = body[responseKey];
   if (!response) {
-    logger.error(`[Parser] No ${responseKey} found, available keys: ${Object.keys(body).join(', ')}`);
     throw new Error(`Invalid SOAP response: no ${responseKey}`);
   }
-  logger.debug(`[Parser] Found ${responseKey}`);
 
   const responseMessages = response['m:ResponseMessages'];
   if (!responseMessages) {
-    logger.error(`[Parser] No ResponseMessages found, available keys: ${Object.keys(response).join(', ')}`);
     throw new Error('No ResponseMessages in response');
   }
-  logger.debug(`[Parser] Found m:ResponseMessages`);
 
   const messageKey = Object.keys(responseMessages).find(k => k.endsWith('ResponseMessage'));
   if (!messageKey) {
-    logger.error(`[Parser] No ResponseMessage found, available keys: ${Object.keys(responseMessages).join(', ')}`);
     throw new Error('No ResponseMessage found');
   }
-  logger.debug(`[Parser] Found message key: ${messageKey}`);
 
   const message = responseMessages[messageKey];
   const msgArray = Array.isArray(message) ? message : [message];
@@ -84,7 +72,6 @@ export function extractResponseMessage(parsed: any, operationName: string): any 
     throw new Error(`EWS Error: ${errorCode} - ${errorMsg}`);
   }
 
-  logger.debug(`[Parser] Returning firstMsg with keys: ${Object.keys(firstMsg).join(', ')}`);
   return firstMsg;
 }
 
@@ -152,22 +139,10 @@ export function parseMessageInfo(item: any, requestedFields: string[], fullAddre
 
   if (requestedFields.includes('subject')) msg.subject = item['t:Subject'] || '';
   if (requestedFields.includes('from') && item['t:From']) msg.from = fullAddresses ? parseRecipientObject(item['t:From']['t:Mailbox']) : parseRecipient(item['t:From']['t:Mailbox']);
-  if (requestedFields.includes('to')) {
-    if (item['t:ToRecipients']) msg.to = fullAddresses ? parseRecipientsObject(item['t:ToRecipients']) : parseRecipients(item['t:ToRecipients']);
-    else logger.debug(`[Parser] WARNING: 'to' requested but t:ToRecipients not found in response`);
-  }
-  if (requestedFields.includes('cc')) {
-    if (item['t:CcRecipients']) msg.cc = fullAddresses ? parseRecipientsObject(item['t:CcRecipients']) : parseRecipients(item['t:CcRecipients']);
-    else logger.debug(`[Parser] WARNING: 'cc' requested but t:CcRecipients not found in response`);
-  }
-  if (requestedFields.includes('bcc')) {
-    if (item['t:BccRecipients']) msg.bcc = fullAddresses ? parseRecipientsObject(item['t:BccRecipients']) : parseRecipients(item['t:BccRecipients']);
-    else logger.debug(`[Parser] WARNING: 'bcc' requested but t:BccRecipients not found in response`);
-  }
-  if (requestedFields.includes('reply_to')) {
-    if (item['t:ReplyTo']) msg.reply_to = fullAddresses ? parseRecipientsObject(item['t:ReplyTo']) : parseRecipients(item['t:ReplyTo']);
-    else logger.debug(`[Parser] WARNING: 'reply_to' requested but t:ReplyTo not found in response`);
-  }
+  if (requestedFields.includes('to') && item['t:ToRecipients']) msg.to = fullAddresses ? parseRecipientsObject(item['t:ToRecipients']) : parseRecipients(item['t:ToRecipients']);
+  if (requestedFields.includes('cc') && item['t:CcRecipients']) msg.cc = fullAddresses ? parseRecipientsObject(item['t:CcRecipients']) : parseRecipients(item['t:CcRecipients']);
+  if (requestedFields.includes('bcc') && item['t:BccRecipients']) msg.bcc = fullAddresses ? parseRecipientsObject(item['t:BccRecipients']) : parseRecipients(item['t:BccRecipients']);
+  if (requestedFields.includes('reply_to') && item['t:ReplyTo']) msg.reply_to = fullAddresses ? parseRecipientsObject(item['t:ReplyTo']) : parseRecipients(item['t:ReplyTo']);
   if (requestedFields.includes('date') && item['t:DateTimeReceived']) msg.date = item['t:DateTimeReceived'];
   if (requestedFields.includes('sent_date') && item['t:DateTimeSent']) msg.sent_date = item['t:DateTimeSent'];
   if (requestedFields.includes('body') && item['t:Body']) msg.body = typeof item['t:Body'] === 'object' ? item['t:Body']['#text'] || '' : item['t:Body'];
@@ -230,11 +205,10 @@ function parseAttachments(attachments: any): AttachmentMeta[] {
 
 export function parseFolders(responseMessage: any, parentPath: string = '', requestedFields: string[] = []): FolderInfo[] {
   const rootFolder = responseMessage['m:RootFolder'];
-  if (!rootFolder) { logger.error(`[Parser] No m:RootFolder found in responseMessage`); return []; }
+  if (!rootFolder) return [];
   const folders = rootFolder['t:Folders']?.['t:Folder'];
-  if (!folders) { logger.error(`[Parser] No t:Folders found in rootFolder`); return []; }
+  if (!folders) return [];
   const arr = Array.isArray(folders) ? folders : [folders];
-  logger.debug(`[Parser] Found ${arr.length} folder(s)`);
   return arr.map(f => {
     const name = f['t:DisplayName'] || '';
     const path = parentPath ? `${parentPath}/${name}` : name;
@@ -419,22 +393,14 @@ export function parseCategoryList(responseMessage: any): {
   logger.debug(`[Parser] xmlDataBase64 length: ${xmlDataBase64.length}`);
   try {
     const xmlData = Buffer.from(xmlDataBase64, 'base64').toString('utf8');
-    logger.debug(`[Parser] Decoded XML length: ${xmlData.length}`);
-    logger.debug(`[Parser] Decoded XML (first 500 chars): ${xmlData.substring(0, 500)}`);
     const parsed = parser.parse(xmlData);
-    logger.debug(`[Parser] Parsed XML keys: ${Object.keys(parsed).join(', ')}`);
     const categoriesRoot = parsed?.['categories'];
-    logger.debug(`[Parser] categories root exists: ${!!categoriesRoot}`);
-    if (!categoriesRoot) { logger.debug(`[Parser] No categories root found`); logger.debug(`[Parser] Full parsed object: ${JSON.stringify(parsed).substring(0, 1000)}`); return { categories: [], lastSavedSession: 0, lastSavedTime: '' }; }
-    logger.debug(`[Parser] categories root keys: ${Object.keys(categoriesRoot).join(', ')}`);
+    if (!categoriesRoot) return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
     const lastSavedSession = parseInt(categoriesRoot['@_lastSavedSession'] || '0', 10);
     const lastSavedTime = categoriesRoot['@_lastSavedTime'] || '';
-    logger.debug(`[Parser] lastSavedSession: ${lastSavedSession}, lastSavedTime: ${lastSavedTime}`);
     const categories = categoriesRoot['category'];
-    logger.debug(`[Parser] categories exists: ${!!categories}`);
-    if (!categories) { logger.debug(`[Parser] No category array found`); logger.debug(`[Parser] categories content: ${JSON.stringify(categoriesRoot).substring(0, 1000)}`); return { categories: [], lastSavedSession, lastSavedTime }; }
+    if (!categories) return { categories: [], lastSavedSession, lastSavedTime };
     const categoryArray = Array.isArray(categories) ? categories : [categories];
-    logger.debug(`[Parser] Found ${categoryArray.length} categories`);
     const parsedCategories = categoryArray.map((cat: any) => ({
       name: cat['@_name'] || '',
       color: parseInt(cat['@_color'] || '-1', 10),

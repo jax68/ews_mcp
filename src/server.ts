@@ -58,7 +58,6 @@ function errorResponse(error: any): ToolResponse {
 }
 
 export function createServer(config: Config): McpServer {
-  logger.debug(`[Server] Creating MCP server...`);
   const server = new McpServer({
     name: 'exchange-ews-mcp',
     version: VERSION,
@@ -70,7 +69,6 @@ export function createServer(config: Config): McpServer {
   const messageTools = new MessageTools(client, resolver);
   const categoryTools = new CategoryTools(client);
   const attachmentTools = new AttachmentTools(client);
-  logger.debug(`[Server] All tools initialized`);
 
   // ─── Folder Tools ───────────────────────────────────────────────────
 

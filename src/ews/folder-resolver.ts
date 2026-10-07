@@ -86,7 +86,6 @@ export class FolderResolver {
   }
 
   async listChildren(folderPath: string, mailbox?: string, additionalFields: string[] = [], recursive: boolean = false): Promise<FolderInfo[]> {
-    logger.debug(`[FolderResolver] listChildren called for: ${folderPath}, recursive: ${recursive}`);
     let parentId: string;
 
     if (isSingleWellKnown(folderPath)) {
@@ -154,12 +153,10 @@ export class FolderResolver {
     if (cached && cached.expiresAt > Date.now()) return cached.id;
     const rootId = await this.resolveDistinguishedFolder('msgfolderroot', mailbox);
     this.setCache(cacheKey, rootId);
-    logger.debug(`[FolderResolver] Cached msgfolderroot ID: ${rootId}`);
     return rootId;
   }
 
   async getFolderPath(folderId: string, mailbox?: string): Promise<string> {
-    logger.debug(`[FolderResolver] getFolderPath called for ID: ${folderId}`);
     const cacheKey = `${mailbox || ''}:__path__:${folderId}`;
     const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) return cached.id;
@@ -182,9 +179,9 @@ export class FolderResolver {
       if (!folderData) { logger.error(`[FolderResolver] No folder data found`); break; }
       const displayName = folderData['t:DisplayName'];
       const parentId = folderData['t:ParentFolderId']?.['@_Id'];
-      if (!displayName || parentId === currentId) { logger.debug(`[FolderResolver] Reached root, stopping path resolution`); break; }
+      if (!displayName || parentId === currentId) break;
       const rootFolderId = await this.getRootFolderId(mailbox);
-      if (currentId === rootFolderId) { logger.debug(`[FolderResolver] Reached msgfolderroot, stopping path resolution`); break; }
+      if (currentId === rootFolderId) break;
       pathParts.unshift(displayName);
       if (!parentId) break;
       currentId = parentId;

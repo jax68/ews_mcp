@@ -70,9 +70,6 @@ export class SoapClient {
   async send(soapBody: string, soapAction: string): Promise<string> {
     const envelope = this.wrapInEnvelope(soapBody);
 
-    logger.debug(`[EWS] SOAPAction: ${soapAction}`);
-    logger.debug(`[EWS] Full envelope:\n${envelope}`);
-
     // Build request config (like working script)
     const config: any = {
       headers: {
@@ -93,7 +90,6 @@ export class SoapClient {
         const response = await this.client.post(this.ewsUrl, envelope, config);
         
         logger.info(`[EWS] ${soapAction} → ${response.status} OK`);
-        logger.debug(`[EWS] Response data (first 500 chars):`, typeof response.data === 'string' ? response.data.substring(0, 500) : JSON.stringify(response.data).substring(0, 500));
         return response.data;
       } catch (error: any) {
         logger.error(`[EWS] Error:`, {
@@ -134,7 +130,6 @@ export class SoapClient {
         });
         
         logger.info(`[EWS] ${soapAction} → ${response.statusCode} OK`);
-        logger.debug(`[EWS] Response data (first 500 chars):`, response.body.substring(0, 500));
         
         if (response.statusCode !== 200) {
           throw new Error(`EWS SOAP error (${response.statusCode}): ${response.body.substring(0, 500)}`);

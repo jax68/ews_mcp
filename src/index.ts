@@ -64,8 +64,6 @@ async function main() {
 
       // MCP endpoint - POST only (Streamable HTTP)
       if (url.pathname === '/mcp' && req.method === 'POST') {
-        logger.debug(`[MCP] POST /mcp`);
-
         try {
           // Read and parse body
           const chunks: Buffer[] = [];
@@ -82,7 +80,6 @@ async function main() {
           if (bodyStr.trim()) {
             try {
               parsedBody = JSON.parse(bodyStr);
-              logger.debug(`[MCP] Request body:`, JSON.stringify(parsedBody).substring(0, 200));
             } catch (parseErr: any) {
               logger.error(`[MCP] JSON parse error:`, parseErr.message);
               res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -112,7 +109,6 @@ async function main() {
           });
         } catch (err: any) {
           logger.error('[MCP] Error:', err.message);
-          logger.debug('[MCP] Stack:', err.stack);
           if (!res.headersSent) {
             res.writeHead(500, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: 'Internal server error', details: err.message }));

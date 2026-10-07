@@ -39,8 +39,6 @@ export class MessageTools {
     const itemArray = Array.isArray(items) ? items : [items];
     const messageIds = itemArray.map((item: any) => item['t:ItemId']?.['@_Id']).filter(Boolean);
     if (messageIds.length === 0) return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
-    
-    logger.debug(`[MessageTools] Found ${messageIds.length} message IDs, fetching full details...`);
 
     if (requestedFields.length === 0) {
       const messages = messageIds.map(id => ({ id, subject: '' }));
@@ -150,8 +148,6 @@ export class MessageTools {
   }
 
   async updateMessages(args: { ids: string[]; subject?: string; body?: string; body_type?: BodyType; to?: string[]; cc?: string[]; bcc?: string[]; is_read?: boolean; categories?: string[]; categories_action?: 'replace' | 'append' | 'remove'; mailbox?: string }): Promise<{ ok: boolean; updated_count: number; failed_count: number; results: Array<{ id: string; ok: boolean; error?: string }> }> {
-    logger.debug(`[MessageTools] updateMessages called for ${args.ids.length} messages`);
-
     const needCategories = args.categories && (args.categories_action === 'remove' || args.categories_action === 'append');
     const additionalFields = needCategories ? ['categories'] : [];
     

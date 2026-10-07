@@ -42,8 +42,6 @@ export class CategoryTools {
   constructor(private client: SoapClient) {}
 
   private async listCategoriesFull(mailbox?: string): Promise<{ categories: FullCategory[]; lastSavedSession: number; lastSavedTime: string }> {
-    logger.debug(`[CategoryTools] listCategoriesFull called`);
-    
     try {
       const soapBody = buildGetUserConfiguration(mailbox);
       const response = await this.client.send(soapBody, SOAP_ACTIONS.GetUserConfiguration);
@@ -75,8 +73,6 @@ export class CategoryTools {
     color?: string;
     mailbox?: string;
   }): Promise<any> {
-    logger.debug(`[CategoryTools] manageCategories called with action: ${args.action}`);
-
     const { categories, lastSavedSession, lastSavedTime } = await this.listCategoriesFull(args.mailbox);
     let updatedCategories = [...categories];
 

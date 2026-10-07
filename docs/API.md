@@ -1,0 +1,575 @@
+# API Reference
+
+## Overview
+
+Exchange EWS MCP Server provides 18 tools for managing Exchange folders, messages, attachments, and categories.
+
+All responses follow a standard format:
+- **Success**: `{ "ok": true, ...data }`
+- **Error**: `{ "ok": false, "error": "error message" }`
+
+---
+
+## Folder Tools
+
+### list_folders
+
+List child folders of a given folder path.
+
+**Parameters:**
+- `folder` (string, optional): Folder path (e.g., "inbox" or "Projects/2024"). Default: msgfolderroot
+- `additional_fields` (array, optional): Additional folder properties. Available: [name, child_count, total_count, unread_count, class, parent_id, rights]. Default: [name, child_count, total_count, unread_count]
+- `recursive` (boolean, optional): Recursively list all subfolders. Default: false
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "total_count": 5,
+  "returned_count": 5,
+  "folders": [
+    {
+      "path": "inbox",
+      "name": "Inbox",
+      "child_count": 2,
+      "total_count": 150,
+      "unread_count": 23
+    }
+  ]
+}
+```
+
+---
+
+### create_folder
+
+Create a folder at the specified path. Missing parent folders are created automatically.
+
+**Parameters:**
+- `folder` (string, required): Full folder path to create (e.g., "Projects/2024/Q1")
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "folder_id": "AAMkADI1...",
+  "path": "Projects/2024/Q1"
+}
+```
+
+---
+
+### rename_folder
+
+Rename a folder (change its display name). Only the last segment of the path is renamed.
+
+**Parameters:**
+- `folder` (string, required): Current folder path
+- `new_name` (string, required): New display name for the folder
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "new_name": "New Folder Name"
+}
+```
+
+---
+
+### delete_folder
+
+Delete a folder and optionally its contents.
+
+**Parameters:**
+- `folder` (string, required): Folder path to delete
+- `delete_type` (enum, optional): How to delete. Values: HardDelete, SoftDelete, MoveToDeletedItems. Default: MoveToDeletedItems
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true
+}
+```
+
+---
+
+### empty_folder
+
+Remove all items from a folder. Optionally also remove subfolders.
+
+**Parameters:**
+- `folder` (string, required): Folder path to empty
+- `delete_sub_folders` (boolean, optional): Also delete subfolders. Default: false
+- `delete_type` (enum, optional): How to delete. Values: HardDelete, SoftDelete, MoveToDeletedItems. Default: MoveToDeletedItems
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true
+}
+```
+
+---
+
+### move_folder
+
+Move a folder to a destination path. Destination path is created recursively if it does not exist.
+
+**Parameters:**
+- `folder` (string, required): Source folder path
+- `destination` (string, required): Destination folder path (created if needed)
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "new_folder_id": "AAMkADI1..."
+}
+```
+
+---
+
+### copy_folder
+
+Copy a folder to a destination path. Destination path is created recursively if it does not exist.
+
+**Parameters:**
+- `folder` (string, required): Source folder path
+- `destination` (string, required): Destination folder path (created if needed)
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "new_folder_id": "AAMkADI1..."
+}
+```
+
+---
+
+## Message Tools
+
+### search_messages
+
+Search messages in a folder using AQS (Advanced Query Syntax).
+
+**Parameters:**
+- `folder` (string, optional): Folder path to search in. Default: inbox
+- `query` (string, optional): AQS query string (e.g., "from:john subject:report")
+- `additional_fields` (array, optional): Additional message fields. Available: [subject, from, to, cc, bcc, reply_to, date, sent_date, body, body_preview, body_type, is_read, is_draft, has_attachments, attachments, size, importance, categories, message_id, in_reply_to, conversation_id, folder_id, path]. Default: [subject, from, date, is_read, has_attachments]
+- `full_addresses` (boolean, optional): Return full address objects instead of formatted strings. Default: false
+- `body_type` (enum, optional): Body format to request. Values: text, html. Default: text
+- `limit` (number, optional): Maximum results to return. Default: 50
+- `offset` (number, optional): Offset for pagination. Use next_offset from previous response. Default: 0
+- `sort_by` (object, optional): Sort options. Fields: field (date|subject|from|size), order (asc|desc)
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "total_count": 150,
+  "returned_count": 10,
+  "next_offset": 10,
+  "messages": [
+    {
+      "id": "AAMkADI1...",
+      "subject": "Meeting Tomorrow",
+      "from": "John Doe <john@example.com>",
+      "date": "2024-01-15T10:30:00Z",
+      "is_read": false,
+      "has_attachments": true
+    }
+  ]
+}
+```
+
+---
+
+### get_messages
+
+Get one or more messages by their IDs with full details.
+
+**Parameters:**
+- `ids` (array, required): Message IDs
+- `additional_fields` (array, optional): Additional message fields. Default: [subject, from, date, is_read, has_attachments]
+- `full_addresses` (boolean, optional): Return full address objects instead of formatted strings. Default: false
+- `body_type` (enum, optional): Body format to request. Values: text, html. Default: text
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "messages": [
+    {
+      "id": "AAMkADI1...",
+      "subject": "Meeting Tomorrow",
+      "from": "John Doe <john@example.com>",
+      "to": "Jane Smith <jane@example.com>",
+      "date": "2024-01-15T10:30:00Z",
+      "body": "Hi Jane,\n\nLet's meet tomorrow at 2 PM.",
+      "is_read": false,
+      "has_attachments": true,
+      "attachments": [
+        {
+          "id": "AAMkADI1...",
+          "file_name": "agenda.pdf",
+          "content_type": "application/pdf",
+          "size": 12345
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+### send_message
+
+Create and send an email message.
+
+**Parameters:**
+- `to` (array, required): Recipient email addresses
+- `subject` (string, optional): Message subject
+- `body` (string, optional): Message body
+- `body_type` (enum, optional): Body format. Values: html, text. Default: html
+- `cc` (array, optional): CC recipients
+- `bcc` (array, optional): BCC recipients
+- `importance` (enum, optional): Message importance. Values: Low, Normal, High. Default: Normal
+- `just_draft` (boolean, optional): If true, save as draft only without sending. Default: true
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "message_id": "AAMkADI1...",
+  "sent": false
+}
+```
+
+---
+
+### update_messages
+
+Update one or more existing messages.
+
+**Parameters:**
+- `ids` (array, required): Message IDs to update
+- `subject` (string, optional): New subject
+- `body` (string, optional): New body
+- `body_type` (enum, optional): Body format. Values: html, text
+- `to` (array, optional): New To recipients
+- `cc` (array, optional): New CC recipients
+- `bcc` (array, optional): New BCC recipients
+- `is_read` (boolean, optional): Mark as read/unread
+- `categories` (array, optional): Category names
+- `categories_action` (enum, optional): How to apply categories. Values: replace, append, remove. Default: replace
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "updated_count": 2,
+  "failed_count": 0,
+  "results": [
+    {
+      "id": "AAMkADI1...",
+      "ok": true
+    },
+    {
+      "id": "AAMkADI2...",
+      "ok": true
+    }
+  ]
+}
+```
+
+---
+
+### delete_messages
+
+Delete one or more messages.
+
+**Parameters:**
+- `ids` (array, required): Message IDs to delete
+- `delete_type` (enum, optional): How to delete. Values: HardDelete, SoftDelete, MoveToDeletedItems. Default: MoveToDeletedItems
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true
+}
+```
+
+---
+
+### move_messages
+
+Move one or more messages to a destination folder.
+
+**Parameters:**
+- `ids` (array, required): Message IDs to move
+- `destination` (string, required): Destination folder path (created if needed)
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "moved": [
+    {
+      "old_message_id": "AAMkADI1...",
+      "new_message_id": "AAMkADI2..."
+    }
+  ]
+}
+```
+
+---
+
+### copy_messages
+
+Copy one or more messages to a destination folder.
+
+**Parameters:**
+- `ids` (array, required): Message IDs to copy
+- `destination` (string, required): Destination folder path (created if needed)
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "copied": [
+    {
+      "old_message_id": "AAMkADI1...",
+      "new_message_id": "AAMkADI2..."
+    }
+  ]
+}
+```
+
+---
+
+### mark_as_junk
+
+Mark one or more messages as junk (spam) or not junk.
+
+**Parameters:**
+- `message_ids` (array, required): Message IDs to mark
+- `is_junk` (boolean, optional): True to mark as junk, false to unmark. Default: true
+- `move_item` (boolean, optional): Move to Junk folder. Default: true
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true
+}
+```
+
+---
+
+## Attachment Tools
+
+### get_attachment
+
+Download an attachment by its ID.
+
+**Parameters:**
+- `attachment_id` (string, required): The attachment ID
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "id": "AAMkADI1...",
+  "file_name": "document.pdf",
+  "content_type": "application/pdf",
+  "content": "JVBERi0xLjQKJeL..."
+}
+```
+
+---
+
+### create_attachment
+
+Add one or more file attachments to a message/item.
+
+**Parameters:**
+- `parent_item_id` (string, required): The message/item ID to attach files to
+- `attachments` (array, required): Attachments to add
+  - `file_name` (string, required): File name
+  - `content` (string, required): Base64-encoded file content
+  - `content_type` (string, optional): MIME type (e.g., application/pdf)
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true,
+  "attachments": [
+    {
+      "id": "AAMkADI1...",
+      "file_name": "document.pdf",
+      "content_type": "application/pdf",
+      "size": 12345
+    }
+  ]
+}
+```
+
+---
+
+### delete_attachment
+
+Delete one or more attachments by their IDs.
+
+**Parameters:**
+- `attachment_ids` (array, required): Attachment IDs to delete
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response:**
+```json
+{
+  "ok": true
+}
+```
+
+---
+
+## Category Tools
+
+### manage_categories
+
+Manage master category list.
+
+**Parameters:**
+- `action` (enum, required): Action to perform. Values: list, add, remove, rename, change_color
+- `category_name` (string, optional): Category name (required for add, remove, rename, change_color)
+- `new_name` (string, optional): New name for category (required for rename)
+- `color` (enum, optional): Category color (required for add, change_color). Values: None, Red, Orange, Peach, Yellow, Green, Teal, Olive, Blue, Purple, Maroon, Steel, Dark Steel, Gray, Dark Gray, Black, Dark Red, Dark Orange, Dark Peach, Dark Yellow, Dark Green, Dark Teal, Dark Olive, Dark Blue, Dark Purple, Dark Maroon
+- `mailbox` (string, optional): Target mailbox email address
+
+**Response (action=list):**
+```json
+{
+  "ok": true,
+  "categories": [
+    {
+      "name": "Important",
+      "color": "Red"
+    },
+    {
+      "name": "Follow Up",
+      "color": "Yellow"
+    }
+  ]
+}
+```
+
+**Response (action=add):**
+```json
+{
+  "ok": true,
+  "category": {
+    "name": "New Category",
+    "color": "Blue"
+  }
+}
+```
+
+**Response (action=remove):**
+```json
+{
+  "ok": true,
+  "old_name": "Old Category"
+}
+```
+
+**Response (action=rename):**
+```json
+{
+  "ok": true,
+  "old_name": "Old Name",
+  "new_name": "New Name"
+}
+```
+
+**Response (action=change_color):**
+```json
+{
+  "ok": true,
+  "name": "Category Name",
+  "old_color": "Red",
+  "new_color": "Blue"
+}
+```
+
+---
+
+## Well-Known Folder Aliases
+
+The following aliases can be used instead of full paths:
+
+- `inbox` → Inbox
+- `sent_items` → Sent Items
+- `drafts` → Drafts
+- `deleted_items` → Deleted Items
+- `junk_email` → Junk Email
+- `outbox` → Outbox
+- `calendar` → Calendar
+- `contacts` → Contacts
+- `tasks` → Tasks
+- `msgfolderroot` → Top of Information Store (root folder)
+- `root` → Root
+- `search_folders` → Search Folders
+
+---
+
+## AQS Query Syntax
+
+The `search_messages` tool supports Exchange AQS (Advanced Query Syntax):
+
+**Examples:**
+- `from:john@company.com` - Messages from John
+- `subject:"quarterly report"` - Subject contains phrase
+- `hasAttachments:true` - With attachments
+- `isRead:false` - Unread messages
+- `received:2024-01-01..2024-12-31` - Date range
+- `from:boss@company.com subject:urgent` - Combined conditions
+- `category:important` - By category
+- `size>1000000` - Larger than 1MB
+
+---
+
+## Error Handling
+
+All errors are returned in a consistent format:
+
+```json
+{
+  "ok": false,
+  "error": "Error description message"
+}
+```
+
+Common error types:
+- **Authentication errors**: Invalid credentials or insufficient permissions
+- **Not found errors**: Folder or message does not exist
+- **Validation errors**: Invalid parameters or missing required fields
+- **EWS errors**: Exchange server returned an error
