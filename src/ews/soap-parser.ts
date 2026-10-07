@@ -132,9 +132,6 @@ export function parseFolderInfo(folder: any, path: string, requestedFields: stri
 }
 
 export function parseMessageInfo(item: any, requestedFields: string[], fullAddresses: boolean = false): MessageSummary {
-  logger.debug(`[Parser] parseMessageInfo called with requestedFields:`, requestedFields);
-  logger.debug(`[Parser] Item keys:`, Object.keys(item || {}));
-
   const msg: MessageSummary = { id: item['t:ItemId']?.['@_Id'] || '' };
 
   if (requestedFields.includes('subject')) msg.subject = item['t:Subject'] || '';
@@ -381,16 +378,10 @@ export function parseCategoryList(responseMessage: any): {
   lastSavedSession: number;
   lastSavedTime: string;
 } {
-  logger.debug(`[Parser] parseCategoryList called`);
-  logger.debug(`[Parser] responseMessage keys: ${Object.keys(responseMessage).join(', ')}`);
   const userConfig = responseMessage['m:UserConfiguration'];
-  logger.debug(`[Parser] userConfig exists: ${!!userConfig}`);
-  if (!userConfig) { logger.debug(`[Parser] No m:UserConfiguration found`); return { categories: [], lastSavedSession: 0, lastSavedTime: '' }; }
-  logger.debug(`[Parser] userConfig keys: ${Object.keys(userConfig).join(', ')}`);
+  if (!userConfig) return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
   const xmlDataBase64 = userConfig['t:XmlData'] || userConfig['m:XmlData'];
-  logger.debug(`[Parser] xmlDataBase64 exists: ${!!xmlDataBase64}`);
-  if (!xmlDataBase64) { logger.debug(`[Parser] No XmlData found`); return { categories: [], lastSavedSession: 0, lastSavedTime: '' }; }
-  logger.debug(`[Parser] xmlDataBase64 length: ${xmlDataBase64.length}`);
+  if (!xmlDataBase64) return { categories: [], lastSavedSession: 0, lastSavedTime: '' };
   try {
     const xmlData = Buffer.from(xmlDataBase64, 'base64').toString('utf8');
     const parsed = parser.parse(xmlData);
