@@ -282,14 +282,15 @@ export function parseAttachment(responseMessage: any): { id: string; file_name: 
       throw new Error('ItemAttachment has no embedded Message or Item');
     }
     
-    // Serialize the embedded item to JSON
-    const serializedItem = JSON.stringify(embeddedItem);
+    // Parse embedded message using parseMessageInfo with full fields
+    const allFields = ['subject', 'from', 'to', 'cc', 'bcc', 'date', 'sent_date', 'body', 'is_read', 'has_attachments', 'attachments', 'size', 'importance', 'categories', 'message_id', 'in_reply_to', 'conversation_id'];
+    const parsedMessage = parseMessageInfo(embeddedItem, allFields, true);
     
     return {
       id: att['t:AttachmentId']?.['@_Id'] || '',
-      file_name: att['t:Name'] || 'embedded_item',
-      content_type: att['t:ContentType'] || 'message/rfc822',
-      content: serializedItem,
+      file_name: att['t:Name'] || 'embedded_message',
+      content_type: 'application/json',
+      content: JSON.stringify(parsedMessage),
     };
   }
   
