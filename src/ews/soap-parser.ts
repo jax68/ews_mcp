@@ -257,16 +257,43 @@ export function parseCreatedItemIds(responseMessage: any): string[] {
 export function parseAttachment(responseMessage: any): { id: string; file_name: string; content_type: string; content: string } {
   const attachments = responseMessage['m:Attachments'];
   if (!attachments) throw new Error('No Attachments in response');
+  
+  // Try FileAttachment first
   const fileAtt = attachments['t:FileAttachment'];
-  if (!fileAtt) throw new Error('No FileAttachment in response');
-  const arr = Array.isArray(fileAtt) ? fileAtt : [fileAtt];
-  const att = arr[0];
-  return {
-    id: att['t:AttachmentId']?.['@_Id'] || '',
-    file_name: att['t:Name'] || '',
-    content_type: att['t:ContentType'] || 'application/octet-stream',
-    content: att['t:Content'] || '',
-  };
+  if (fileAtt) {
+    const arr = Array.isArray(fileAtt) ? fileAtt : [fileAtt];
+    const att = arr[0];
+    return {
+      id: att['t:AttachmentId']?.['@_Id'] || '',
+      file_name: att['t:Name'] || '',
+      content_type: att['t:ContentType'] || 'application/octet-stream',
+      content: att['t:Content'] || '',
+    };
+  }
+  
+  // Try ItemAttachment (for embedded messages like .eml)
+  const itemAtt = attachments['t:ItemAttachment'];
+  if (itemAtt) {
+    const arr = Array.isArray(itemAtt) ? itemAtt : [itemAtt];
+    const att = arr[0];
+    const embeddedItem = att['t:Message'] || att['t:Item'];
+    
+    if (!embeddedItem) {
+      throw new Error('ItemAttachment has no embedded Message or Item');
+    }
+    
+    // Serialize the embedded item to JSON
+    const serializedItem = JSON.stringify(embeddedItem);
+    
+    return {
+      id: att['t:AttachmentId']?.['@_Id'] || '',
+      file_name: att['t:Name'] || 'embedded_item',
+      content_type: att['t:ContentType'] || 'message/rfc822',
+      content: serializedItem,
+    };
+  }
+  
+  throw new Error('No FileAttachment or ItemAttachment in response');
 }
 
 export function parseCreatedAttachmentIds(responseMessage: any): AttachmentMeta[] {
