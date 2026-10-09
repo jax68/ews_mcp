@@ -4,6 +4,8 @@ import type {
   MessageSummary,
   Recipient,
   AttachmentMeta,
+  FileAttachment,
+  MessageAttachment,
 } from '../types.js';
 import { logger } from '../logger.js';
 
@@ -254,7 +256,7 @@ export function parseCreatedItemIds(responseMessage: any): string[] {
   return arr.map(m => m['t:ItemId']?.['@_Id'] || '').filter(Boolean);
 }
 
-export function parseAttachment(responseMessage: any): { id: string; file_name: string; content_type: string; content: string } {
+export function parseAttachment(responseMessage: any): FileAttachment | MessageAttachment {
   const attachments = responseMessage['m:Attachments'];
   if (!attachments) throw new Error('No Attachments in response');
   
@@ -264,6 +266,7 @@ export function parseAttachment(responseMessage: any): { id: string; file_name: 
     const arr = Array.isArray(fileAtt) ? fileAtt : [fileAtt];
     const att = arr[0];
     return {
+      type: 'file',
       id: att['t:AttachmentId']?.['@_Id'] || '',
       file_name: att['t:Name'] || '',
       content_type: att['t:ContentType'] || 'application/octet-stream',
@@ -287,10 +290,10 @@ export function parseAttachment(responseMessage: any): { id: string; file_name: 
     const parsedMessage = parseMessageInfo(embeddedItem, allFields, true);
     
     return {
+      type: 'message',
       id: att['t:AttachmentId']?.['@_Id'] || '',
-      file_name: att['t:Name'] || 'embedded_message',
-      content_type: 'application/json',
-      content: JSON.stringify(parsedMessage),
+      file_name: att['t:Name'] || '',
+      message: parsedMessage,
     };
   }
   
