@@ -70,6 +70,7 @@ MCP_TRANSPORT=http npm start
 | `EWS_USERNAME` | ✅ | — | Username (use `DOMAIN\\user` for NTLM) |
 | `EWS_PASSWORD` | ✅ | — | Password |
 | `EWS_AUTH_TYPE` | ❌ | `ntlm` | `basic` or `ntlm` |
+| `EWS_MAILBOX` | ❌ | — | Target mailbox email address (for delegated access) |
 | `MCP_TRANSPORT` | ❌ | `stdio` | `stdio` or `http` |
 | `MCP_PORT` | ❌ | `3000` | HTTP port (when transport=http) |
 | `LOG_LEVEL` | ❌ | `info` | Log level: `error`, `info`, or `debug` |

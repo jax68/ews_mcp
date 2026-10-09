@@ -79,11 +79,10 @@ export function createServer(config: Config): McpServer {
       folder: z.string().optional().describe('Folder path (e.g. "inbox" or "Projects/2024"). Default: msgfolderroot'),
       additional_fields: z.array(z.enum(FOLDER_ADDITIONAL_FIELDS)).default(FOLDER_DEFAULT_FIELDS).describe('Additional folder properties. Available: [name, child_count, total_count, unread_count, class, parent_id, rights]'),
       recursive: z.boolean().default(false).describe('Recursively list all subfolders'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.listFolders(args);
+        const result = await folderTools.listFolders({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -96,11 +95,10 @@ export function createServer(config: Config): McpServer {
     'Create a folder at the specified path. Missing parent folders are created automatically. Example: "Projects/2024/Q1" creates all three levels.',
     {
       folder: z.string().describe('Full folder path to create (e.g. "Projects/2024/Q1")'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.createFolder(args);
+        const result = await folderTools.createFolder({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -114,11 +112,10 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Current folder path'),
       new_name: z.string().describe('New display name for the folder'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.renameFolder(args);
+        const result = await folderTools.renameFolder({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -132,11 +129,10 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Folder path to delete'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).default('MoveToDeletedItems').describe('How to delete'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.deleteFolder(args);
+        const result = await folderTools.deleteFolder({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -151,11 +147,10 @@ export function createServer(config: Config): McpServer {
       folder: z.string().describe('Folder path to empty'),
       delete_sub_folders: z.boolean().default(false).describe('Also delete subfolders'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).default('MoveToDeletedItems').describe('How to delete'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.emptyFolder(args);
+        const result = await folderTools.emptyFolder({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -169,11 +164,10 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Source folder path'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.moveFolder(args);
+        const result = await folderTools.moveFolder({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -187,11 +181,10 @@ export function createServer(config: Config): McpServer {
     {
       folder: z.string().describe('Source folder path'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await folderTools.copyFolder(args);
+        const result = await folderTools.copyFolder({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -216,11 +209,10 @@ export function createServer(config: Config): McpServer {
         field: z.enum(['date', 'subject', 'from', 'size']).describe('Field to sort by'),
         order: z.enum(['asc', 'desc']).describe('Sort order'),
       }).optional().describe('Sort options'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.searchMessages(args);
+        const result = await messageTools.searchMessages({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -236,11 +228,10 @@ export function createServer(config: Config): McpServer {
       additional_fields: z.array(z.enum(MESSAGE_ADDITIONAL_FIELDS)).default(GET_MESSAGE_DEFAULT_FIELDS).describe('Additional message fields. Use "path" to get folder path.'),
       full_addresses: z.boolean().default(false).describe('Return full address objects instead of formatted strings'),
       body_type: z.enum(['text', 'html']).default('text').describe('Body format to request'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.getMessages(args);
+        const result = await messageTools.getMessages({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -260,11 +251,10 @@ export function createServer(config: Config): McpServer {
       bcc: z.array(z.string()).optional().describe('BCC recipients'),
       importance: z.enum(['Low', 'Normal', 'High']).default('Normal').describe('Message importance'),
       just_draft: z.boolean().default(true).describe('If true, save as draft only without sending. Set to false to send.'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.sendMessage(args);
+        const result = await messageTools.sendMessage({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -286,11 +276,10 @@ export function createServer(config: Config): McpServer {
       is_read: z.boolean().optional().describe('Mark as read/unread'),
       categories: z.array(z.string()).optional().describe('Category names'),
       categories_action: z.enum(['replace', 'append', 'remove']).default('replace').describe('How to apply categories: replace (set exactly these), append (add to existing), remove (remove from existing). Default: replace'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.updateMessages(args);
+        const result = await messageTools.updateMessages({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -304,11 +293,10 @@ export function createServer(config: Config): McpServer {
     {
       ids: z.array(z.string()).describe('Message IDs to delete'),
       delete_type: z.enum(['HardDelete', 'SoftDelete', 'MoveToDeletedItems']).default('MoveToDeletedItems').describe('How to delete'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.deleteMessages(args);
+        const result = await messageTools.deleteMessages({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -322,11 +310,10 @@ export function createServer(config: Config): McpServer {
     {
       ids: z.array(z.string()).describe('Message IDs to move'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.moveMessages(args);
+        const result = await messageTools.moveMessages({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -340,11 +327,10 @@ export function createServer(config: Config): McpServer {
     {
       ids: z.array(z.string()).describe('Message IDs to copy'),
       destination: z.string().describe('Destination folder path (created if needed)'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.copyMessages(args);
+        const result = await messageTools.copyMessages({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -359,11 +345,10 @@ export function createServer(config: Config): McpServer {
       message_ids: z.array(z.string()).describe('Message IDs to mark'),
       is_junk: z.boolean().default(true).describe('True to mark as junk, false to unmark'),
       move_item: z.boolean().default(true).describe('Move to Junk folder'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await messageTools.markAsJunk(args);
+        const result = await messageTools.markAsJunk({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -375,14 +360,13 @@ export function createServer(config: Config): McpServer {
 
   server.tool(
     'get_attachment',
-    'Download an attachment by its ID. Returns base64-encoded content.',
+    'Download an attachment by its ID. Returns different structures based on attachment type.',
     {
       attachment_id: z.string().describe('The attachment ID'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await attachmentTools.getAttachment(args);
+        const result = await attachmentTools.getAttachment({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -401,11 +385,10 @@ export function createServer(config: Config): McpServer {
         content_type: z.string().optional().describe('MIME type (e.g. application/pdf)'),
       })).optional().describe('File attachments to add'),
       message_ids: z.array(z.string()).optional().describe('Message IDs to attach as embedded messages (subjects will be fetched automatically)'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await attachmentTools.createAttachment(args);
+        const result = await attachmentTools.createAttachment({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -418,11 +401,10 @@ export function createServer(config: Config): McpServer {
     'Delete one or more attachments by their IDs.',
     {
       attachment_ids: z.array(z.string()).describe('Attachment IDs to delete'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
-        const result = await attachmentTools.deleteAttachment(args);
+        const result = await attachmentTools.deleteAttachment({ ...args, mailbox: config.ewsMailbox });
         return successResponse(result);
       } catch (e: any) {
         return errorResponse(e);
@@ -440,15 +422,14 @@ export function createServer(config: Config): McpServer {
       category_name: z.string().optional().describe('Category name (required for add, remove, rename, change_color)'),
       new_name: z.string().optional().describe('New name for category (required for rename)'),
       color: z.enum(getAllCategoryColorNames()).optional().describe('Category color (required for add, change_color)'),
-      mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
       try {
         if (args.action === 'list') {
-          const result = await categoryTools.listCategories(args.mailbox);
+          const result = await categoryTools.listCategories(config.ewsMailbox);
           return successResponse(result);
         } else {
-          const result = await categoryTools.manageCategories(args as any);
+          const result = await categoryTools.manageCategories({ ...args, mailbox: config.ewsMailbox } as any);
           return successResponse(result);
         }
       } catch (e: any) {

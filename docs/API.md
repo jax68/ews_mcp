@@ -20,7 +20,6 @@ List child folders of a given folder path.
 - `folder` (string, optional): Folder path (e.g., "inbox" or "Projects/2024"). Default: msgfolderroot
 - `additional_fields` (array, optional): Additional folder properties. Available: [name, child_count, total_count, unread_count, class, parent_id, rights]. Default: [name, child_count, total_count, unread_count]
 - `recursive` (boolean, optional): Recursively list all subfolders. Default: false
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -48,7 +47,6 @@ Create a folder at the specified path. Missing parent folders are created automa
 
 **Parameters:**
 - `folder` (string, required): Full folder path to create (e.g., "Projects/2024/Q1")
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -68,7 +66,6 @@ Rename a folder (change its display name). Only the last segment of the path is 
 **Parameters:**
 - `folder` (string, required): Current folder path
 - `new_name` (string, required): New display name for the folder
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -87,7 +84,6 @@ Delete a folder and optionally its contents.
 **Parameters:**
 - `folder` (string, required): Folder path to delete
 - `delete_type` (enum, optional): How to delete. Values: HardDelete, SoftDelete, MoveToDeletedItems. Default: MoveToDeletedItems
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -106,7 +102,6 @@ Remove all items from a folder. Optionally also remove subfolders.
 - `folder` (string, required): Folder path to empty
 - `delete_sub_folders` (boolean, optional): Also delete subfolders. Default: false
 - `delete_type` (enum, optional): How to delete. Values: HardDelete, SoftDelete, MoveToDeletedItems. Default: MoveToDeletedItems
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -124,7 +119,6 @@ Move a folder to a destination path. Destination path is created recursively if 
 **Parameters:**
 - `folder` (string, required): Source folder path
 - `destination` (string, required): Destination folder path (created if needed)
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -143,7 +137,6 @@ Copy a folder to a destination path. Destination path is created recursively if 
 **Parameters:**
 - `folder` (string, required): Source folder path
 - `destination` (string, required): Destination folder path (created if needed)
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -170,7 +163,6 @@ Search messages in a folder using AQS (Advanced Query Syntax).
 - `limit` (number, optional): Maximum results to return. Default: 50
 - `offset` (number, optional): Offset for pagination. Use next_offset from previous response. Default: 0
 - `sort_by` (object, optional): Sort options. Fields: field (date|subject|from|size), order (asc|desc)
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -203,7 +195,6 @@ Get one or more messages by their IDs with full details.
 - `additional_fields` (array, optional): Additional message fields. Default: [subject, from, date, is_read, has_attachments]
 - `full_addresses` (boolean, optional): Return full address objects instead of formatted strings. Default: false
 - `body_type` (enum, optional): Body format to request. Values: text, html. Default: text
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -247,7 +238,6 @@ Create and send an email message.
 - `bcc` (array, optional): BCC recipients
 - `importance` (enum, optional): Message importance. Values: Low, Normal, High. Default: Normal
 - `just_draft` (boolean, optional): If true, save as draft only without sending. Default: true
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -275,7 +265,6 @@ Update one or more existing messages.
 - `is_read` (boolean, optional): Mark as read/unread
 - `categories` (array, optional): Category names
 - `categories_action` (enum, optional): How to apply categories. Values: replace, append, remove. Default: replace
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -305,7 +294,6 @@ Delete one or more messages.
 **Parameters:**
 - `ids` (array, required): Message IDs to delete
 - `delete_type` (enum, optional): How to delete. Values: HardDelete, SoftDelete, MoveToDeletedItems. Default: MoveToDeletedItems
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -323,7 +311,6 @@ Move one or more messages to a destination folder.
 **Parameters:**
 - `ids` (array, required): Message IDs to move
 - `destination` (string, required): Destination folder path (created if needed)
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -347,7 +334,6 @@ Copy one or more messages to a destination folder.
 **Parameters:**
 - `ids` (array, required): Message IDs to copy
 - `destination` (string, required): Destination folder path (created if needed)
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -372,7 +358,6 @@ Mark one or more messages as junk (spam) or not junk.
 - `message_ids` (array, required): Message IDs to mark
 - `is_junk` (boolean, optional): True to mark as junk, false to unmark. Default: true
 - `move_item` (boolean, optional): Move to Junk folder. Default: true
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -391,7 +376,6 @@ Download an attachment by its ID. Returns different structures based on attachme
 
 **Parameters:**
 - `attachment_id` (string, required): The attachment ID
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response for file attachments:**
 ```json
@@ -445,7 +429,6 @@ Add file attachments or attach existing messages to a message/item. For files, c
   - `content` (string, required): Base64-encoded file content
   - `content_type` (string, optional): MIME type (e.g., application/pdf)
 - `message_ids` (array, optional): Message IDs to attach as embedded messages (subjects will be fetched automatically)
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -513,7 +496,6 @@ Delete one or more attachments by their IDs.
 
 **Parameters:**
 - `attachment_ids` (array, required): Attachment IDs to delete
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
 ```json
@@ -535,7 +517,6 @@ Manage master category list.
 - `category_name` (string, optional): Category name (required for add, remove, rename, change_color)
 - `new_name` (string, optional): New name for category (required for rename)
 - `color` (enum, optional): Category color (required for add, change_color). Values: None, Red, Orange, Peach, Yellow, Green, Teal, Olive, Blue, Purple, Maroon, Steel, Dark Steel, Gray, Dark Gray, Black, Dark Red, Dark Orange, Dark Peach, Dark Yellow, Dark Green, Dark Teal, Dark Olive, Dark Blue, Dark Purple, Dark Maroon
-- `mailbox` (string, optional): Target mailbox email address
 
 **Response (action=list):**
 ```json
