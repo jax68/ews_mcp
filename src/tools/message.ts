@@ -86,7 +86,14 @@ export class MessageTools {
     return { total_count: totalCount, returned_count: messages.length, next_offset: nextOffset, messages };
   }
 
-  async getMessages(args: { ids: string[]; additional_fields?: MessageAdditionalField[]; full_addresses?: boolean; body_type?: BodyType; mailbox?: string }): Promise<{ messages: MessageSummary[] }> {
+  async getMessages(args: { ids: string[]; additional_fields?: MessageAdditionalField[]; full_addresses?: boolean; body_type?: BodyType; mailbox?: string }): Promise<{
+    ok: boolean;
+    total_count: number;
+    returned_count: number;
+    failed_count: number;
+    messages: MessageSummary[];
+    errors: Array<{ id: string; error: string }>;
+  }> {
     const requestedFields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const fullAddresses = args.full_addresses || false;
     const fieldsToRequest = [...requestedFields];
@@ -97,21 +104,66 @@ export class MessageTools {
     const parsed = parseSoapResponse(response);
     
     const envelope = parsed['s:Envelope'];
-    if (!envelope) return { messages: [] };
+    if (!envelope) {
+      return {
+        ok: false,
+        total_count: args.ids.length,
+        returned_count: 0,
+        failed_count: args.ids.length,
+        messages: [],
+        errors: args.ids.map(id => ({ id, error: 'No SOAP envelope' })),
+      };
+    }
     const body = envelope['s:Body'];
-    if (!body) return { messages: [] };
+    if (!body) {
+      return {
+        ok: false,
+        total_count: args.ids.length,
+        returned_count: 0,
+        failed_count: args.ids.length,
+        messages: [],
+        errors: args.ids.map(id => ({ id, error: 'No SOAP body' })),
+      };
+    }
     const getItemResponse = body['m:GetItemResponse'];
-    if (!getItemResponse) return { messages: [] };
+    if (!getItemResponse) {
+      return {
+        ok: false,
+        total_count: args.ids.length,
+        returned_count: 0,
+        failed_count: args.ids.length,
+        messages: [],
+        errors: args.ids.map(id => ({ id, error: 'No GetItemResponse' })),
+      };
+    }
     const responseMessages = getItemResponse['m:ResponseMessages'];
-    if (!responseMessages) return { messages: [] };
+    if (!responseMessages) {
+      return {
+        ok: false,
+        total_count: args.ids.length,
+        returned_count: 0,
+        failed_count: args.ids.length,
+        messages: [],
+        errors: args.ids.map(id => ({ id, error: 'No response messages' })),
+      };
+    }
     
     const messages: MessageSummary[] = [];
+    const errors: Array<{ id: string; error: string }> = [];
     const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
     const responseMsgArray = Array.isArray(getItemResponseMessages) ? getItemResponseMessages : [getItemResponseMessages];
-    for (const respMsg of responseMsgArray) {
+    
+    for (let i = 0; i < responseMsgArray.length; i++) {
+      const respMsg = responseMsgArray[i];
+      const id = args.ids[i] || 'unknown';
+      
       if (respMsg['@_ResponseClass'] === 'Success') {
         const parsedMessages = parseGetItemsResponse(respMsg, fieldsToRequest, fullAddresses);
         messages.push(...parsedMessages);
+      } else {
+        const errorCode = respMsg['m:ResponseCode'] || 'Unknown error';
+        const errorMessage = respMsg['m:MessageText'] || '';
+        errors.push({ id, error: `${errorCode}: ${errorMessage}` });
       }
     }
 
@@ -129,7 +181,14 @@ export class MessageTools {
       if (!requestedFields.includes('path')) delete message.path;
     }
 
-    return { messages };
+    return {
+      ok: errors.length === 0,
+      total_count: args.ids.length,
+      returned_count: messages.length,
+      failed_count: errors.length,
+      messages,
+      errors,
+    };
   }
 
   async sendMessage(args: { to: string[]; subject?: string; body?: string; body_type?: BodyType; cc?: string[]; bcc?: string[]; importance?: Importance; just_draft?: boolean; mailbox?: string }): Promise<{ message_id: string; sent: boolean }> {
@@ -147,7 +206,14 @@ export class MessageTools {
     return { message_id: ids[0] || '', sent: sendIt };
   }
 
-  async updateMessages(args: { ids: string[]; subject?: string; body?: string; body_type?: BodyType; to?: string[]; cc?: string[]; bcc?: string[]; is_read?: boolean; categories?: string[]; categories_action?: 'replace' | 'append' | 'remove'; mailbox?: string }): Promise<{ ok: boolean; updated_count: number; failed_count: number; results: Array<{ id: string; ok: boolean; error?: string }> }> {
+  async updateMessages(args: { ids: string[]; subject?: string; body?: string; body_type?: BodyType; to?: string[]; cc?: string[]; bcc?: string[]; is_read?: boolean; categories?: string[]; categories_action?: 'replace' | 'append' | 'remove'; mailbox?: string }): Promise<{
+    ok: boolean;
+    total_count: number;
+    updated_count: number;
+    failed_count: number;
+    updated_ids: string[];
+    errors: Array<{ id: string; error: string }>;
+  }> {
     const needCategories = args.categories && (args.categories_action === 'remove' || args.categories_action === 'append');
     const additionalFields = needCategories ? ['categories'] : [];
     
@@ -160,8 +226,8 @@ export class MessageTools {
     const invalidIds = args.ids.filter(id => !validIds.has(id));
     
     if (itemsWithKeys.length === 0) {
-      const results = invalidIds.map(id => ({ id, ok: false, error: 'Invalid ID or access denied' }));
-      return { ok: false, updated_count: 0, failed_count: invalidIds.length, results };
+      const errors = invalidIds.map(id => ({ id, error: 'Invalid ID or access denied' }));
+      return { ok: false, total_count: args.ids.length, updated_count: 0, failed_count: invalidIds.length, updated_ids: [], errors };
     }
 
     let finalCategories: string[] | undefined;
@@ -243,43 +309,137 @@ export class MessageTools {
     }
   }
 
-  async deleteMessages(args: { ids: string[]; delete_type?: DeleteType; mailbox?: string }): Promise<{}> {
+  async deleteMessages(args: { ids: string[]; delete_type?: DeleteType; mailbox?: string }): Promise<{
+    ok: boolean;
+    total_count: number;
+    deleted_count: number;
+    failed_count: number;
+    deleted_ids: string[];
+    errors: Array<{ id: string; error: string }>;
+  }> {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
+    const deletedIds: string[] = [];
+    const errors: Array<{ id: string; error: string }> = [];
+
     for (const messageId of args.ids) {
-      const soapBody = buildDeleteItem(messageId, deleteType);
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
-      const parsed = parseSoapResponse(response);
-      extractResponseMessage(parsed, 'DeleteItem');
+      try {
+        const soapBody = buildDeleteItem(messageId, deleteType);
+        const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
+        const parsed = parseSoapResponse(response);
+        const msg = extractResponseMessage(parsed, 'DeleteItem');
+        
+        if (msg['@_ResponseClass'] === 'Success') {
+          deletedIds.push(messageId);
+        } else {
+          const errorCode = msg['m:ResponseCode'] || 'Unknown error';
+          const errorMessage = msg['m:MessageText'] || '';
+          errors.push({ id: messageId, error: `${errorCode}: ${errorMessage}` });
+        }
+      } catch (error: any) {
+        errors.push({ id: messageId, error: error.message });
+      }
     }
-    return {};
+
+    return {
+      ok: errors.length === 0,
+      total_count: args.ids.length,
+      deleted_count: deletedIds.length,
+      failed_count: errors.length,
+      deleted_ids: deletedIds,
+      errors,
+    };
   }
 
-  async moveMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<{ moved: Array<{ old_message_id: string; new_message_id: string }> }> {
+  async moveMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<{
+    ok: boolean;
+    total_count: number;
+    moved_count: number;
+    failed_count: number;
+    moved_ids: Array<{ old: string; new: string }>;
+    errors: Array<{ id: string; error: string }>;
+  }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
-    const moved: Array<{ old_message_id: string; new_message_id: string }> = [];
+    const movedIds: Array<{ old: string; new: string }> = [];
+    const errors: Array<{ id: string; error: string }> = [];
+
     for (const oldId of args.ids) {
-      const soapBody = buildMoveItem(oldId, destId);
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
-      const parsed = parseSoapResponse(response);
-      const msg = extractResponseMessage(parsed, 'MoveItem');
-      const newId = parseMovedItemId(msg);
-      if (newId && newId !== oldId) moved.push({ old_message_id: oldId, new_message_id: newId });
+      try {
+        const soapBody = buildMoveItem(oldId, destId);
+        const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
+        const parsed = parseSoapResponse(response);
+        const msg = extractResponseMessage(parsed, 'MoveItem');
+        
+        if (msg['@_ResponseClass'] === 'Success') {
+          const newId = parseMovedItemId(msg);
+          if (newId && newId !== oldId) {
+            movedIds.push({ old: oldId, new: newId });
+          } else {
+            errors.push({ id: oldId, error: 'No new ID returned' });
+          }
+        } else {
+          const errorCode = msg['m:ResponseCode'] || 'Unknown error';
+          const errorMessage = msg['m:MessageText'] || '';
+          errors.push({ id: oldId, error: `${errorCode}: ${errorMessage}` });
+        }
+      } catch (error: any) {
+        errors.push({ id: oldId, error: error.message });
+      }
     }
-    return { moved };
+
+    return {
+      ok: errors.length === 0,
+      total_count: args.ids.length,
+      moved_count: movedIds.length,
+      failed_count: errors.length,
+      moved_ids: movedIds,
+      errors,
+    };
   }
 
-  async copyMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<{ copied: Array<{ old_message_id: string; new_message_id: string }> }> {
+  async copyMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<{
+    ok: boolean;
+    total_count: number;
+    copied_count: number;
+    failed_count: number;
+    copied_ids: Array<{ old: string; new: string }>;
+    errors: Array<{ id: string; error: string }>;
+  }> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
-    const copied: Array<{ old_message_id: string; new_message_id: string }> = [];
+    const copiedIds: Array<{ old: string; new: string }> = [];
+    const errors: Array<{ id: string; error: string }> = [];
+
     for (const oldId of args.ids) {
-      const soapBody = buildCopyItem(oldId, destId);
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
-      const parsed = parseSoapResponse(response);
-      const msg = extractResponseMessage(parsed, 'CopyItem');
-      const newId = parseMovedItemId(msg);
-      if (newId && newId !== oldId) copied.push({ old_message_id: oldId, new_message_id: newId });
+      try {
+        const soapBody = buildCopyItem(oldId, destId);
+        const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
+        const parsed = parseSoapResponse(response);
+        const msg = extractResponseMessage(parsed, 'CopyItem');
+        
+        if (msg['@_ResponseClass'] === 'Success') {
+          const newId = parseMovedItemId(msg);
+          if (newId && newId !== oldId) {
+            copiedIds.push({ old: oldId, new: newId });
+          } else {
+            errors.push({ id: oldId, error: 'No new ID returned' });
+          }
+        } else {
+          const errorCode = msg['m:ResponseCode'] || 'Unknown error';
+          const errorMessage = msg['m:MessageText'] || '';
+          errors.push({ id: oldId, error: `${errorCode}: ${errorMessage}` });
+        }
+      } catch (error: any) {
+        errors.push({ id: oldId, error: error.message });
+      }
     }
-    return { copied };
+
+    return {
+      ok: errors.length === 0,
+      total_count: args.ids.length,
+      copied_count: copiedIds.length,
+      failed_count: errors.length,
+      copied_ids: copiedIds,
+      errors,
+    };
   }
 
   async markAsJunk(args: { message_ids: string[]; is_junk?: boolean; move_item?: boolean; mailbox?: string }): Promise<{}> {
