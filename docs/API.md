@@ -387,22 +387,50 @@ Mark one or more messages as junk (spam) or not junk.
 
 ### get_attachment
 
-Download an attachment by its ID.
+Download an attachment by its ID. Returns different structures based on attachment type.
 
 **Parameters:**
 - `attachment_id` (string, required): The attachment ID
 - `mailbox` (string, optional): Target mailbox email address
 
-**Response:**
+**Response for file attachments:**
 ```json
 {
   "ok": true,
+  "type": "file",
   "id": "AAMkADI1...",
   "file_name": "document.pdf",
   "content_type": "application/pdf",
   "content": "JVBERi0xLjQKJeL..."
 }
 ```
+
+**Response for message attachments (embedded emails):**
+```json
+{
+  "ok": true,
+  "type": "message",
+  "id": "AAMkADI2...",
+  "file_name": "Meeting Discussion",
+  "message": {
+    "id": "AAMkADI3...",
+    "subject": "Meeting Discussion",
+    "from": "John Doe <john@example.com>",
+    "to": "Jane Smith <jane@example.com>",
+    "date": "2024-01-15T10:30:00Z",
+    "body": "Let's discuss the project...",
+    "is_read": true,
+    "has_attachments": false,
+    "attachments": []
+  }
+}
+```
+
+**Notes:**
+- The `type` field indicates whether the attachment is a file or an embedded message
+- For file attachments: `content` contains base64-encoded file data, `content_type` specifies MIME type
+- For message attachments: `message` contains structured email data (same format as `get_messages`), no `content` or `content_type` fields
+- Message attachments can be recursively processed - if the embedded message has its own attachments, they will be listed in `message.attachments`
 
 ---
 

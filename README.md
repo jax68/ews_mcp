@@ -1,7 +1,6 @@
 # Exchange EWS MCP Server
 
 ![version](https://img.shields.io/github/package-json/v/jax68/ews_mcp)
-![version](https://img.shields.io/badge/version-0.9.3-blue)
 
 MCP (Model Context Protocol) server for Microsoft Exchange Web Services (EWS). Provides LLM tools for managing Exchange folders, messages, and attachments via SOAP protocol.
 
