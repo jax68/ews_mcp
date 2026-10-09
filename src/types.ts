@@ -12,6 +12,23 @@ export interface AttachmentMeta {
   size?: number;
 }
 
+export interface FileAttachment {
+  type: 'file';
+  id: string;
+  file_name: string;
+  content_type: string;
+  content: string; // base64
+}
+
+export interface MessageAttachment {
+  type: 'message';
+  id: string;
+  file_name: string;
+  message: MessageSummary;
+}
+
+export type Attachment = FileAttachment | MessageAttachment;
+
 export interface FolderInfo {
   path: string;
   name?: string;

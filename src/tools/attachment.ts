@@ -11,7 +11,7 @@ import {
   parseCreatedAttachmentIds,
 } from '../ews/soap-parser.js';
 import { SOAP_ACTIONS } from '../ews/types.js';
-import type { AttachmentMeta } from '../types.js';
+import type { AttachmentMeta, Attachment } from '../types.js';
 
 export class AttachmentTools {
   constructor(private client: SoapClient) {}
@@ -19,12 +19,7 @@ export class AttachmentTools {
   async getAttachment(args: {
     attachment_id: string;
     mailbox?: string;
-  }): Promise<{
-    id: string;
-    file_name: string;
-    content_type: string;
-    content: string;
-  }> {
+  }): Promise<Attachment> {
     const soapBody = buildGetAttachment(args.attachment_id);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetAttachment);
     const parsed = parseSoapResponse(response);
