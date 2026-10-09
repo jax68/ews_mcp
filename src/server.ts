@@ -392,14 +392,15 @@ export function createServer(config: Config): McpServer {
 
   server.tool(
     'create_attachment',
-    'Add one or more file attachments to a message/item. Content must be base64-encoded.',
+    'Add file attachments or attach existing messages to a message/item. For files, content must be base64-encoded. For messages, provide message_ids and subjects will be fetched automatically.',
     {
       parent_item_id: z.string().describe('The message/item ID to attach files to'),
       attachments: z.array(z.object({
         file_name: z.string().describe('File name'),
         content: z.string().describe('Base64-encoded file content'),
         content_type: z.string().optional().describe('MIME type (e.g. application/pdf)'),
-      })).describe('Attachments to add'),
+      })).optional().describe('File attachments to add'),
+      message_ids: z.array(z.string()).optional().describe('Message IDs to attach as embedded messages (subjects will be fetched automatically)'),
       mailbox: z.string().optional().describe('Target mailbox email address'),
     },
     async (args) => {
