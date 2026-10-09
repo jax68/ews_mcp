@@ -8,6 +8,7 @@ services:
       - EWS_USERNAME=${EWS_USERNAME}
       - EWS_PASSWORD=${EWS_PASSWORD}
       - EWS_AUTH_TYPE=${EWS_AUTH_TYPE:-ntlm}
+      - EWS_MAILBOX=${EWS_MAILBOX:-}
       - MCP_TRANSPORT=http
       - MCP_PORT=3000
       - LOG_LEVEL=${LOG_LEVEL:-info}
