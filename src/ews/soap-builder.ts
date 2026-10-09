@@ -342,13 +342,23 @@ export function buildGetAttachment(attachmentId: string): string {
   return `<m:GetAttachment><m:AttachmentShape><t:IncludeMimeContent>true</t:IncludeMimeContent></m:AttachmentShape><m:AttachmentIds><t:AttachmentId Id="${escapeXml(attachmentId)}"/></m:AttachmentIds></m:GetAttachment>`;
 }
 
-export function buildCreateAttachment(parentItemId: string, attachments: Array<{ file_name: string; content: string; content_type?: string }>): string {
-  const attachmentXmls = attachments.map(att => {
+export function buildCreateAttachment(
+  parentItemId: string,
+  fileAttachments: Array<{ file_name: string; content: string; content_type?: string }> = [],
+  messageAttachments: Array<{ name: string; id: string }> = []
+): string {
+  const fileAttachmentXmls = fileAttachments.map(att => {
     const contentType = att.content_type || 'application/octet-stream';
     return `<t:FileAttachment><t:Name>${escapeXml(att.file_name)}</t:Name><t:ContentType>${escapeXml(contentType)}</t:ContentType><t:Content>${att.content}</t:Content></t:FileAttachment>`;
   }).join('\n');
 
-  return `<m:CreateAttachment><m:ParentItemId Id="${escapeXml(parentItemId)}"/><m:Attachments>${attachmentXmls}</m:Attachments></m:CreateAttachment>`;
+  const messageAttachmentXmls = messageAttachments.map(att => {
+    return `<t:ItemAttachment><t:Name>${escapeXml(att.name)}</t:Name><t:ItemId Id="${escapeXml(att.id)}"/></t:ItemAttachment>`;
+  }).join('\n');
+
+  const allAttachments = [fileAttachmentXmls, messageAttachmentXmls].filter(x => x).join('\n');
+
+  return `<m:CreateAttachment><m:ParentItemId Id="${escapeXml(parentItemId)}"/><m:Attachments>${allAttachments}</m:Attachments></m:CreateAttachment>`;
 }
 
 export function buildDeleteAttachment(attachmentIds: string[]): string {

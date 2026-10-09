@@ -387,16 +387,17 @@ Mark one or more messages as junk (spam) or not junk.
 
 ### get_attachment
 
-Download an attachment by its ID.
+Download an attachment by its ID. Returns different structures based on attachment type.
 
 **Parameters:**
 - `attachment_id` (string, required): The attachment ID
 - `mailbox` (string, optional): Target mailbox email address
 
-**Response:**
+**Response for file attachments:**
 ```json
 {
   "ok": true,
+  "type": "file",
   "id": "AAMkADI1...",
   "file_name": "document.pdf",
   "content_type": "application/pdf",
@@ -404,18 +405,46 @@ Download an attachment by its ID.
 }
 ```
 
+**Response for message attachments (embedded emails):**
+```json
+{
+  "ok": true,
+  "type": "message",
+  "id": "AAMkADI2...",
+  "file_name": "Meeting Discussion",
+  "message": {
+    "id": "AAMkADI3...",
+    "subject": "Meeting Discussion",
+    "from": "John Doe <john@example.com>",
+    "to": "Jane Smith <jane@example.com>",
+    "date": "2024-01-15T10:30:00Z",
+    "body": "Let's discuss the project...",
+    "is_read": true,
+    "has_attachments": false,
+    "attachments": []
+  }
+}
+```
+
+**Notes:**
+- The `type` field indicates whether the attachment is a file or an embedded message
+- For file attachments: `content` contains base64-encoded file data, `content_type` specifies MIME type
+- For message attachments: `message` contains structured email data (same format as `get_messages`), no `content` or `content_type` fields
+- Message attachments can be recursively processed - if the embedded message has its own attachments, they will be listed in `message.attachments`
+
 ---
 
 ### create_attachment
 
-Add one or more file attachments to a message/item.
+Add file attachments or attach existing messages to a message/item. For files, content must be base64-encoded. For messages, provide message_ids and subjects will be fetched automatically.
 
 **Parameters:**
 - `parent_item_id` (string, required): The message/item ID to attach files to
-- `attachments` (array, required): Attachments to add
+- `attachments` (array, optional): File attachments to add
   - `file_name` (string, required): File name
   - `content` (string, required): Base64-encoded file content
   - `content_type` (string, optional): MIME type (e.g., application/pdf)
+- `message_ids` (array, optional): Message IDs to attach as embedded messages (subjects will be fetched automatically)
 - `mailbox` (string, optional): Target mailbox email address
 
 **Response:**
@@ -428,8 +457,51 @@ Add one or more file attachments to a message/item.
       "file_name": "document.pdf",
       "content_type": "application/pdf",
       "size": 12345
+    },
+    {
+      "id": "AAMkADI2...",
+      "file_name": "Meeting Discussion",
+      "content_type": "message/rfc822",
+      "size": 0
     }
   ]
+}
+```
+
+**Example - Attach files:**
+```json
+{
+  "parent_item_id": "AAMkADI1...",
+  "attachments": [
+    {
+      "file_name": "report.pdf",
+      "content": "JVBERi0xLjQK...",
+      "content_type": "application/pdf"
+    }
+  ]
+}
+```
+
+**Example - Attach messages:**
+```json
+{
+  "parent_item_id": "AAMkADI1...",
+  "message_ids": ["AAMkADI2...", "AAMkADI3..."]
+}
+```
+
+**Example - Attach both files and messages:**
+```json
+{
+  "parent_item_id": "AAMkADI1...",
+  "attachments": [
+    {
+      "file_name": "notes.txt",
+      "content": "SGVsbG8gV29ybGQ=",
+      "content_type": "text/plain"
+    }
+  ],
+  "message_ids": ["AAMkADI2..."]
 }
 ```
 
