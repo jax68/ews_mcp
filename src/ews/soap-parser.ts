@@ -8,6 +8,7 @@ import type {
   MessageAttachment,
 } from '../types.js';
 import { logger } from '../logger.js';
+import { getEnvelope, getBody, getBodyElement, getChild, getChildAttr } from './xml-envelope.js';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -38,23 +39,22 @@ export function parseSoapResponse(xml: string): any {
 }
 
 export function extractResponseMessage(parsed: any, operationName: string): any {
-  const envelope = parsed?.['s:Envelope'];
+  const envelope = getEnvelope(parsed);
   if (!envelope) {
-    throw new Error('Invalid SOAP response: no s:Envelope');
+    throw new Error('Invalid SOAP response: no Envelope');
   }
 
-  const body = envelope?.['s:Body'];
+  const body = getBody(envelope);
   if (!body) {
-    throw new Error('Invalid SOAP response: no s:Body');
+    throw new Error('Invalid SOAP response: no Body');
   }
 
-  const responseKey = `m:${operationName}Response`;
-  const response = body[responseKey];
+  const response = getBodyElement(body, `${operationName}Response`);
   if (!response) {
-    throw new Error(`Invalid SOAP response: no ${responseKey}`);
+    throw new Error(`Invalid SOAP response: no ${operationName}Response`);
   }
 
-  const responseMessages = response['m:ResponseMessages'];
+  const responseMessages = getChild(response, 'ResponseMessages');
   if (!responseMessages) {
     throw new Error('No ResponseMessages in response');
   }
@@ -69,8 +69,8 @@ export function extractResponseMessage(parsed: any, operationName: string): any 
   const firstMsg = msgArray[0];
 
   if (firstMsg?.['@_ResponseClass'] === 'Error') {
-    const errorMsg = firstMsg['m:MessageText'] || 'Unknown EWS error';
-    const errorCode = firstMsg['m:ResponseCode'] || '';
+    const errorMsg = getChild(firstMsg, 'MessageText') || 'Unknown EWS error';
+    const errorCode = getChild(firstMsg, 'ResponseCode') || '';
     throw new Error(`EWS Error: ${errorCode} - ${errorMsg}`);
   }
 
@@ -337,62 +337,135 @@ export function parseUpdatedItemId(responseMessage: any): string {
   return arr[0]?.['t:ItemId']?.['@_Id'] || '';
 }
 
-export function parseBatchGetItemResponse(parsed: any): Array<{ id: string; changeKey: string; categories?: string[] }> {
-  const envelope = parsed?.['s:Envelope'];
-  if (!envelope) return [];
-  const body = envelope?.['s:Body'];
-  if (!body) return [];
-  const getItemResponse = body['m:GetItemResponse'];
-  if (!getItemResponse) return [];
-  const responseMessages = getItemResponse['m:ResponseMessages'];
-  if (!responseMessages) return [];
-  const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
-  if (!getItemResponseMessages) return [];
-  const messageArray = Array.isArray(getItemResponseMessages) ? getItemResponseMessages : [getItemResponseMessages];
-  const result: Array<{ id: string; changeKey: string; categories?: string[] }> = [];
-  for (const msg of messageArray) {
-    if (msg['@_ResponseClass'] !== 'Success') continue;
-    const items = msg['m:Items'];
-    if (!items) continue;
-    const message = items['t:Message'];
-    if (!message) continue;
-    const msgArray = Array.isArray(message) ? message : [message];
-    const item = msgArray[0];
-    if (!item) continue;
-    const id = item['t:ItemId']?.['@_Id'] || '';
-    const changeKey = item['t:ItemId']?.['@_ChangeKey'] || '';
-    let categories: string[] | undefined;
-    if (item['t:Categories']) {
-      const categoryStrings = item['t:Categories']['t:String'];
-      if (categoryStrings) categories = Array.isArray(categoryStrings) ? categoryStrings : [categoryStrings];
-    }
-    result.push({ id, changeKey, categories });
+export interface BatchGetItemResult {
+  succeeded: Array<{ id: string; changeKey: string; categories?: string[] }>;
+  // Errors are correlated with the requested IDs by position in the response,
+  // as EWS returns one ResponseMessage per requested item (in request order).
+  errors: Array<{ id: string; error: string }>;
+}
+
+export function parseBatchGetItemResponse(parsed: any, originalIds: string[]): BatchGetItemResult {
+  const succeeded: BatchGetItemResult['succeeded'] = [];
+  const errors: BatchGetItemResult['errors'] = [];
+
+  const envelope = getEnvelope(parsed);
+  const body = getBody(envelope);
+  const getItemResponse = getBodyElement(body, 'GetItemResponse');
+  const responseMessages = getChild(getItemResponse, 'ResponseMessages');
+  const getItemResponseMessages = getChild(responseMessages, 'GetItemResponseMessage');
+
+  if (!getItemResponseMessages) {
+    for (const id of originalIds) errors.push({ id, error: 'Invalid GetItem response' });
+    return { succeeded, errors };
   }
-  return result;
+
+  // EWS returns one ResponseMessage per requested item, in the same order as the
+  // request (per [MS-WSOXAD] / Exchange Web Services batch operation contract),
+  // so succeeded items are correlated with their original IDs by position.
+  const messageArray = Array.isArray(getItemResponseMessages) ? getItemResponseMessages : [getItemResponseMessages];
+  messageArray.forEach((msg: any, index: number) => {
+    const itemId = originalIds[index] || '';
+    if (msg['@_ResponseClass'] === 'Success') {
+      const items = getChild(msg, 'Items');
+      const message = getChild(items, 'Message');
+      if (!message) {
+        errors.push({ id: itemId, error: 'ErrorInternalServerError: No item in response' });
+        return;
+      }
+      const msgArray = Array.isArray(message) ? message : [message];
+      const item = msgArray[0];
+      if (!item) {
+        errors.push({ id: itemId, error: 'ErrorInternalServerError: No item in response' });
+        return;
+      }
+      const id = getChildAttr(item, 'ItemId', '_Id') || itemId;
+      const changeKey = getChildAttr(item, 'ItemId', '_ChangeKey') || '';
+      let categories: string[] | undefined;
+      const itemCategories = getChild(item, 'Categories');
+      if (itemCategories) {
+        const categoryStrings = getChild(itemCategories, 'String');
+        if (categoryStrings) categories = Array.isArray(categoryStrings) ? categoryStrings : [categoryStrings];
+      }
+      succeeded.push({ id, changeKey, categories });
+    } else {
+      const errorCode = getChild(msg, 'ResponseCode') || 'Unknown error';
+      const errorMessage = getChild(msg, 'MessageText') || '';
+      errors.push({ id: itemId, error: errorMessage ? `${errorCode}: ${errorMessage}` : errorCode });
+    }
+  });
+
+  return { succeeded, errors };
 }
 
 export function parseBatchUpdateResponse(parsed: any, originalIds: string[]): Array<{ itemId: string; success: boolean; error?: string }> {
-  const envelope = parsed?.['s:Envelope'];
+  const envelope = getEnvelope(parsed);
   if (!envelope) return originalIds.map(id => ({ itemId: id, success: false, error: 'No SOAP envelope' }));
-  const body = envelope?.['s:Body'];
+  const body = getBody(envelope);
   if (!body) return originalIds.map(id => ({ itemId: id, success: false, error: 'No SOAP body' }));
-  const updateItemResponse = body['m:UpdateItemResponse'];
+  const updateItemResponse = getBodyElement(body, 'UpdateItemResponse');
   if (!updateItemResponse) return originalIds.map(id => ({ itemId: id, success: false, error: 'No UpdateItemResponse' }));
-  const responseMessages = updateItemResponse['m:ResponseMessages'];
+  const responseMessages = getChild(updateItemResponse, 'ResponseMessages');
   if (!responseMessages) return originalIds.map(id => ({ itemId: id, success: false, error: 'No response messages' }));
-  const updateItemResponseMessages = responseMessages['m:UpdateItemResponseMessage'];
+  const updateItemResponseMessages = getChild(responseMessages, 'UpdateItemResponseMessage');
   if (!updateItemResponseMessages) return originalIds.map(id => ({ itemId: id, success: false, error: 'No update response messages' }));
   const messageArray = Array.isArray(updateItemResponseMessages) ? updateItemResponseMessages : [updateItemResponseMessages];
+  // Per the EWS batch operation contract (confirmed against the live server), the
+  // response contains exactly one ResponseMessage per requested ItemChange, in the
+  // same order as they were sent. So positional correlation with originalIds is valid.
   return messageArray.map((msg: any, index: number) => {
     const itemId = originalIds[index] || '';
     const isSuccess = msg['@_ResponseClass'] === 'Success';
     if (isSuccess) return { itemId, success: true };
     else {
-      const errorCode = msg['m:ResponseCode'] || 'Unknown error';
-      const errorMessage = msg['m:MessageText'] || '';
+      const errorCode = getChild(msg, 'ResponseCode') || 'Unknown error';
+      const errorMessage = getChild(msg, 'MessageText') || '';
       return { itemId, success: false, error: `${errorCode}: ${errorMessage}` };
     }
   });
+}
+
+export interface BatchOperationResult {
+  succeeded: Array<{ itemId: string; newItemId?: string }>;
+  errors: Array<{ id: string; error: string }>;
+}
+
+// Parses batch operation responses (DeleteItem / MoveItem / CopyItem) that contain
+// one ResponseMessage per requested item, correlating them with the original IDs by position.
+export function parseBatchOperationResponse(parsed: any, operationName: string, originalIds: string[]): BatchOperationResult {
+  const succeeded: Array<{ itemId: string; newItemId?: string }> = [];
+  const errors: Array<{ id: string; error: string }> = [];
+
+  const envelope = getEnvelope(parsed);
+  const body = getBody(envelope);
+  const response = getBodyElement(body, `${operationName}ItemResponse`);
+  const responseMessages = getChild(response, 'ResponseMessages');
+  const messages = getChild(responseMessages, `${operationName}ItemResponseMessage`);
+
+  if (!messages) {
+    for (const id of originalIds) errors.push({ id, error: `Invalid ${operationName} response` });
+    return { succeeded, errors };
+  }
+
+  const messageArray = Array.isArray(messages) ? messages : [messages];
+  messageArray.forEach((msg: any, index: number) => {
+    const itemId = originalIds[index] || '';
+    if (msg['@_ResponseClass'] === 'Success') {
+      let newItemId = '';
+      const items = getChild(msg, 'Items');
+      const itemMessage = getChild(items, 'Message');
+      if (itemMessage) {
+        const arr = Array.isArray(itemMessage) ? itemMessage : [itemMessage];
+        newItemId = arr[0]?.['t:ItemId']?.['@_Id'] || '';
+      }
+      succeeded.push({ itemId, newItemId: newItemId || undefined });
+    } else {
+      const errorCode = getChild(msg, 'ResponseCode') || 'Unknown error';
+      const errorMessage = getChild(msg, 'MessageText') || '';
+      errors.push({ id: itemId, error: errorMessage ? `${errorCode}: ${errorMessage}` : errorCode });
+    }
+  });
+
+  return { succeeded, errors };
 }
 
 export function parseMovedFolderId(responseMessage: any): string {
