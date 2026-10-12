@@ -1,11 +1,35 @@
 import { SoapClient } from '../ews/soap-client.js';
 import { FolderResolver } from '../ews/folder-resolver.js';
 import { buildFindItem, buildGetItems, buildBatchGetItem, buildCreateAndSendMessage, buildBatchUpdateItem, buildDeleteItem, buildMoveItem, buildCopyItem, buildMarkAsJunk } from '../ews/soap-builder.js';
-import { parseSoapResponse, extractResponseMessage, parseGetItemsResponse, parseCreatedItemIds, parseMovedItemId, parseBatchGetItemResponse, parseBatchUpdateResponse } from '../ews/soap-parser.js';
+import { parseSoapResponse, extractResponseMessage, parseGetItemsResponse, parseCreatedItemIds, parseBatchGetItemResponse, parseBatchUpdateResponse, parseBatchOperationResponse } from '../ews/soap-parser.js';
+import { getEnvelope, getBody, getBodyElement, getChild } from '../ews/xml-envelope.js';
 import { IMPORTANCE_MAP, SOAP_ACTIONS } from '../ews/types.js';
 import { SEARCH_MESSAGE_DEFAULT_FIELDS, GET_MESSAGE_DEFAULT_FIELDS } from '../types.js';
 import type { MessageSummary, MessageAdditionalField, DeleteType, BodyType, Importance, SortBy } from '../types.js';
 import { logger } from '../logger.js';
+
+// Unified response format for batch message tools
+export interface BatchError {
+  id: string;
+  error: string;
+}
+
+export interface BatchMessagesResult {
+  ok: boolean;
+  total_count: number;
+  returned_count?: number;
+  deleted_count?: number;
+  copied_count?: number;
+  moved_count?: number;
+  updated_count?: number;
+  failed_count?: number;
+  messages?: MessageSummary[];
+  deleted_ids?: string[];
+  copied_ids?: Array<{ old: string; new: string }>;
+  moved_ids?: Array<{ old: string; new: string }>;
+  updated_ids?: string[];
+  errors: BatchError[];
+}
 
 export class MessageTools {
   constructor(private client: SoapClient, private resolver: FolderResolver) {}
@@ -50,17 +74,17 @@ export class MessageTools {
     const getResponse = await this.client.send(getSoapBody, SOAP_ACTIONS.GetItem);
     const getParsed = parseSoapResponse(getResponse);
     
-    const envelope = getParsed['s:Envelope'];
+    const envelope = getEnvelope(getParsed);
     if (!envelope) return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
-    const body = envelope['s:Body'];
+    const body = getBody(envelope);
     if (!body) return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
-    const getItemResponse = body['m:GetItemResponse'];
+    const getItemResponse = getBodyElement(body, 'GetItemResponse');
     if (!getItemResponse) return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
-    const responseMessages = getItemResponse['m:ResponseMessages'];
+    const responseMessages = getChild(getItemResponse, 'ResponseMessages');
     if (!responseMessages) return { messages: [], total_count: totalCount, returned_count: 0, next_offset: nextOffset };
     
     const messages: MessageSummary[] = [];
-    const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
+    const getItemResponseMessages = getChild(responseMessages, 'GetItemResponseMessage');
     const responseMsgArray = Array.isArray(getItemResponseMessages) ? getItemResponseMessages : [getItemResponseMessages];
     for (const respMsg of responseMsgArray) {
       if (respMsg['@_ResponseClass'] === 'Success') {
@@ -86,7 +110,7 @@ export class MessageTools {
     return { total_count: totalCount, returned_count: messages.length, next_offset: nextOffset, messages };
   }
 
-  async getMessages(args: { ids: string[]; additional_fields?: MessageAdditionalField[]; full_addresses?: boolean; body_type?: BodyType; mailbox?: string }): Promise<{ messages: MessageSummary[] }> {
+  async getMessages(args: { ids: string[]; additional_fields?: MessageAdditionalField[]; full_addresses?: boolean; body_type?: BodyType; mailbox?: string }): Promise<BatchMessagesResult> {
     const requestedFields = args.additional_fields || GET_MESSAGE_DEFAULT_FIELDS;
     const fullAddresses = args.full_addresses || false;
     const fieldsToRequest = [...requestedFields];
@@ -95,25 +119,34 @@ export class MessageTools {
     const soapBody = buildGetItems(args.ids, fieldsToRequest, bodyType);
     const response = await this.client.send(soapBody, SOAP_ACTIONS.GetItem);
     const parsed = parseSoapResponse(response);
-    
-    const envelope = parsed['s:Envelope'];
-    if (!envelope) return { messages: [] };
-    const body = envelope['s:Body'];
-    if (!body) return { messages: [] };
-    const getItemResponse = body['m:GetItemResponse'];
-    if (!getItemResponse) return { messages: [] };
-    const responseMessages = getItemResponse['m:ResponseMessages'];
-    if (!responseMessages) return { messages: [] };
-    
+
     const messages: MessageSummary[] = [];
-    const getItemResponseMessages = responseMessages['m:GetItemResponseMessage'];
+    const errors: BatchError[] = [];
+
+    const envelope = getEnvelope(parsed);
+    const body = getBody(envelope);
+    const getItemResponse = getBodyElement(body, 'GetItemResponse');
+    const responseMessages = getChild(getItemResponse, 'ResponseMessages');
+    const getItemResponseMessages = getChild(responseMessages, 'GetItemResponseMessage');
+
+    if (!getItemResponseMessages) {
+      // Malformed or unexpected response — report every requested id as failed
+      for (const id of args.ids) errors.push({ id, error: 'Invalid GetItem response' });
+      return { ok: false, total_count: args.ids.length, returned_count: 0, messages, errors };
+    }
+
     const responseMsgArray = Array.isArray(getItemResponseMessages) ? getItemResponseMessages : [getItemResponseMessages];
-    for (const respMsg of responseMsgArray) {
+    responseMsgArray.forEach((respMsg: any, index: number) => {
       if (respMsg['@_ResponseClass'] === 'Success') {
         const parsedMessages = parseGetItemsResponse(respMsg, fieldsToRequest, fullAddresses);
         messages.push(...parsedMessages);
+      } else {
+        const errorCode = getChild(respMsg, 'ResponseCode') || 'Unknown error';
+        const errorMessage = getChild(respMsg, 'MessageText') || '';
+        const id = args.ids[index] || '';
+        errors.push({ id, error: errorMessage ? `${errorCode}: ${errorMessage}` : errorCode });
       }
-    }
+    });
 
     if (requestedFields.includes('path')) {
       for (const message of messages) {
@@ -129,7 +162,7 @@ export class MessageTools {
       if (!requestedFields.includes('path')) delete message.path;
     }
 
-    return { messages };
+    return { ok: errors.length === 0, total_count: args.ids.length, returned_count: messages.length, messages, errors };
   }
 
   async sendMessage(args: { to: string[]; subject?: string; body?: string; body_type?: BodyType; cc?: string[]; bcc?: string[]; importance?: Importance; just_draft?: boolean; mailbox?: string }): Promise<{ message_id: string; sent: boolean }> {
@@ -147,21 +180,20 @@ export class MessageTools {
     return { message_id: ids[0] || '', sent: sendIt };
   }
 
-  async updateMessages(args: { ids: string[]; subject?: string; body?: string; body_type?: BodyType; to?: string[]; cc?: string[]; bcc?: string[]; is_read?: boolean; categories?: string[]; categories_action?: 'replace' | 'append' | 'remove'; mailbox?: string }): Promise<{ ok: boolean; updated_count: number; failed_count: number; results: Array<{ id: string; ok: boolean; error?: string }> }> {
+  async updateMessages(args: { ids: string[]; subject?: string; body?: string; body_type?: BodyType; to?: string[]; cc?: string[]; bcc?: string[]; is_read?: boolean; categories?: string[]; categories_action?: 'replace' | 'append' | 'remove'; mailbox?: string }): Promise<BatchMessagesResult> {
     const needCategories = args.categories && (args.categories_action === 'remove' || args.categories_action === 'append');
     const additionalFields = needCategories ? ['categories'] : [];
     
     const getItemSoapBody = buildBatchGetItem(args.ids, additionalFields);
     const getItemResponse = await this.client.send(getItemSoapBody, SOAP_ACTIONS.GetItem);
     const getItemParsed = parseSoapResponse(getItemResponse);
-    const itemsWithKeys = parseBatchGetItemResponse(getItemParsed);
-    
-    const validIds = new Set(itemsWithKeys.map(item => item.id));
-    const invalidIds = args.ids.filter(id => !validIds.has(id));
+    // EWS returns one ResponseMessage per requested item (in request order), so
+    // failed items are correlated with their original IDs by position.
+    const { succeeded: itemsWithKeys, errors: getErrors } = parseBatchGetItemResponse(getItemParsed, args.ids);
+    const errors: BatchError[] = [...getErrors];
     
     if (itemsWithKeys.length === 0) {
-      const results = invalidIds.map(id => ({ id, ok: false, error: 'Invalid ID or access denied' }));
-      return { ok: false, updated_count: 0, failed_count: invalidIds.length, results };
+      return { ok: false, total_count: args.ids.length, updated_count: 0, failed_count: errors.length, updated_ids: [], errors };
     }
 
     let finalCategories: string[] | undefined;
@@ -178,11 +210,9 @@ export class MessageTools {
       }
     }
 
-    if (args.categories && (args.categories_action === 'remove' || args.categories_action === 'append')) {
-      const results: Array<{ id: string; ok: boolean; error?: string }> = [];
-      let updatedCount = 0;
-      let failedCount = 0;
+    const updatedIds: string[] = [];
 
+    if (args.categories && (args.categories_action === 'remove' || args.categories_action === 'append')) {
       for (const item of itemsWithKeys) {
         try {
           const currentCategories = item.categories || [];
@@ -204,82 +234,58 @@ export class MessageTools {
           const parsed = parseSoapResponse(response);
           const updateResults = parseBatchUpdateResponse(parsed, [item.id]);
 
-          if (updateResults[0]?.success) { results.push({ id: item.id, ok: true }); updatedCount++; }
-          else { results.push({ id: item.id, ok: false, error: updateResults[0]?.error }); failedCount++; }
+          if (updateResults[0]?.success) updatedIds.push(item.id);
+          else errors.push({ id: item.id, error: updateResults[0]?.error || 'Unknown error' });
         } catch (error: any) {
-          results.push({ id: item.id, ok: false, error: error.message });
-          failedCount++;
+          errors.push({ id: item.id, error: error.message });
         }
       }
-
-      for (const invalidId of invalidIds) {
-        results.push({ id: invalidId, ok: false, error: 'Invalid ID or access denied' });
-        failedCount++;
-      }
-
-      return { ok: failedCount === 0, updated_count: updatedCount, failed_count: failedCount, results };
     } else {
       const soapBody = buildBatchUpdateItem(itemsWithKeys, { subject: args.subject, body: args.body, bodyType: args.body_type, to: args.to, cc: args.cc, bcc: args.bcc, isRead: args.is_read, categories: finalCategories, categoriesAction: categoriesAction });
       const response = await this.client.send(soapBody, SOAP_ACTIONS.UpdateItem);
       const parsed = parseSoapResponse(response);
       const updateResults = parseBatchUpdateResponse(parsed, itemsWithKeys.map(i => i.id));
 
-      const results: Array<{ id: string; ok: boolean; error?: string }> = [];
-      let updatedCount = 0;
-      let failedCount = 0;
-
       for (const result of updateResults) {
-        results.push({ id: result.itemId, ok: result.success, error: result.error });
-        if (result.success) updatedCount++;
-        else failedCount++;
+        if (result.success) updatedIds.push(result.itemId);
+        else errors.push({ id: result.itemId, error: result.error || 'Unknown error' });
       }
-
-      for (const invalidId of invalidIds) {
-        results.push({ id: invalidId, ok: false, error: 'Invalid ID or access denied' });
-        failedCount++;
-      }
-
-      return { ok: failedCount === 0, updated_count: updatedCount, failed_count: failedCount, results };
     }
+
+    return { ok: errors.length === 0, total_count: args.ids.length, updated_count: updatedIds.length, failed_count: errors.length, updated_ids: updatedIds, errors };
   }
 
-  async deleteMessages(args: { ids: string[]; delete_type?: DeleteType; mailbox?: string }): Promise<{}> {
+  async deleteMessages(args: { ids: string[]; delete_type?: DeleteType; mailbox?: string }): Promise<BatchMessagesResult> {
     const deleteType = args.delete_type || 'MoveToDeletedItems';
-    for (const messageId of args.ids) {
-      const soapBody = buildDeleteItem(messageId, deleteType);
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
-      const parsed = parseSoapResponse(response);
-      extractResponseMessage(parsed, 'DeleteItem');
-    }
-    return {};
+    const soapBody = buildDeleteItem(args.ids, deleteType);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.DeleteItem);
+    const parsed = parseSoapResponse(response);
+    const { succeeded, errors } = parseBatchOperationResponse(parsed, 'Delete', args.ids);
+    const deletedIds = succeeded.map(s => s.itemId);
+
+    return { ok: errors.length === 0, total_count: args.ids.length, deleted_count: deletedIds.length, failed_count: errors.length, deleted_ids: deletedIds, errors };
   }
 
-  async moveMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<{ moved: Array<{ old_message_id: string; new_message_id: string }> }> {
+  async moveMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<BatchMessagesResult> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
-    const moved: Array<{ old_message_id: string; new_message_id: string }> = [];
-    for (const oldId of args.ids) {
-      const soapBody = buildMoveItem(oldId, destId);
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
-      const parsed = parseSoapResponse(response);
-      const msg = extractResponseMessage(parsed, 'MoveItem');
-      const newId = parseMovedItemId(msg);
-      if (newId && newId !== oldId) moved.push({ old_message_id: oldId, new_message_id: newId });
-    }
-    return { moved };
+    const soapBody = buildMoveItem(args.ids, destId);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.MoveItem);
+    const parsed = parseSoapResponse(response);
+    const { succeeded, errors } = parseBatchOperationResponse(parsed, 'Move', args.ids);
+    const movedIds = succeeded.map(s => ({ old: s.itemId, new: s.newItemId || s.itemId }));
+
+    return { ok: errors.length === 0, total_count: args.ids.length, moved_count: movedIds.length, failed_count: errors.length, moved_ids: movedIds, errors };
   }
 
-  async copyMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<{ copied: Array<{ old_message_id: string; new_message_id: string }> }> {
+  async copyMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<BatchMessagesResult> {
     const destId = await this.resolver.resolveOrCreate(args.destination, args.mailbox);
-    const copied: Array<{ old_message_id: string; new_message_id: string }> = [];
-    for (const oldId of args.ids) {
-      const soapBody = buildCopyItem(oldId, destId);
-      const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
-      const parsed = parseSoapResponse(response);
-      const msg = extractResponseMessage(parsed, 'CopyItem');
-      const newId = parseMovedItemId(msg);
-      if (newId && newId !== oldId) copied.push({ old_message_id: oldId, new_message_id: newId });
-    }
-    return { copied };
+    const soapBody = buildCopyItem(args.ids, destId);
+    const response = await this.client.send(soapBody, SOAP_ACTIONS.CopyItem);
+    const parsed = parseSoapResponse(response);
+    const { succeeded, errors } = parseBatchOperationResponse(parsed, 'Copy', args.ids);
+    const copiedIds = succeeded.map(s => ({ old: s.itemId, new: s.newItemId || s.itemId }));
+
+    return { ok: errors.length === 0, total_count: args.ids.length, copied_count: copiedIds.length, failed_count: errors.length, copied_ids: copiedIds, errors };
   }
 
   async markAsJunk(args: { message_ids: string[]; is_junk?: boolean; move_item?: boolean; mailbox?: string }): Promise<{}> {
