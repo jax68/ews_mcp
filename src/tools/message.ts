@@ -14,6 +14,9 @@ export interface BatchError {
   error: string;
 }
 
+// Field order mirrors the JSON key order of tool responses:
+// status first, then counters (failed_count right after the other counters),
+// then lists (messages/ids), and errors last.
 export interface BatchMessagesResult {
   ok: boolean;
   total_count: number;
@@ -36,6 +39,27 @@ export interface BatchMessagesResult {
 // only when at least one item failed.
 function batchResultFields(errors: BatchError[]): { failed_count?: number; errors?: BatchError[] } {
   return errors.length > 0 ? { failed_count: errors.length, errors } : {};
+}
+
+// Normalize key order for batch responses so the JSON follows the convention:
+// status (ok) first, then all counters (failed_count right after the other
+// counters), then lists (messages/ids), and errors last. Unknown keys keep
+// their relative order at the end.
+function orderedBatchResult(result: BatchMessagesResult): BatchMessagesResult {
+  const keyOrder = [
+    'ok',
+    'total_count', 'returned_count', 'deleted_count', 'copied_count', 'moved_count', 'updated_count', 'failed_count',
+    'messages', 'deleted_ids', 'copied_ids', 'moved_ids', 'updated_ids',
+    'errors',
+  ];
+  const out: Record<string, unknown> = {};
+  for (const key of keyOrder) {
+    if (key in result) out[key] = (result as Record<string, unknown>)[key];
+  }
+  for (const key of Object.keys(result)) {
+    if (!(key in out)) out[key] = (result as Record<string, unknown>)[key];
+  }
+  return out as BatchMessagesResult;
 }
 
 export class MessageTools {
