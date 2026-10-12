@@ -319,16 +319,19 @@ export function buildUpdateItem(itemId: string, updates: { subject?: string; bod
   </m:UpdateItem>`;
 }
 
-export function buildDeleteItem(itemId: string, deleteType: DeleteType): string {
-  return `<m:DeleteItem DeleteType="${deleteType}"><m:ItemIds><t:ItemId Id="${escapeXml(itemId)}"/></m:ItemIds></m:DeleteItem>`;
+export function buildDeleteItem(itemIds: string[], deleteType: DeleteType): string {
+  const ids = itemIds.map(id => `<t:ItemId Id="${escapeXml(id)}"/>`).join('');
+  return `<m:DeleteItem DeleteType="${deleteType}"><m:ItemIds>${ids}</m:ItemIds></m:DeleteItem>`;
 }
 
-export function buildMoveItem(itemId: string, destinationFolderId: string): string {
-  return `<m:MoveItem><m:ToFolderId>${buildResolvedFolderId(destinationFolderId)}</m:ToFolderId><m:ItemIds><t:ItemId Id="${escapeXml(itemId)}"/></m:ItemIds></m:MoveItem>`;
+export function buildMoveItem(itemIds: string[], destinationFolderId: string): string {
+  const ids = itemIds.map(id => `<t:ItemId Id="${escapeXml(id)}"/>`).join('');
+  return `<m:MoveItem><m:ToFolderId>${buildResolvedFolderId(destinationFolderId)}</m:ToFolderId><m:ItemIds>${ids}</m:ItemIds></m:MoveItem>`;
 }
 
-export function buildCopyItem(itemId: string, destinationFolderId: string): string {
-  return `<m:CopyItem><m:ToFolderId>${buildResolvedFolderId(destinationFolderId)}</m:ToFolderId><m:ItemIds><t:ItemId Id="${escapeXml(itemId)}"/></m:ItemIds></m:CopyItem>`;
+export function buildCopyItem(itemIds: string[], destinationFolderId: string): string {
+  const ids = itemIds.map(id => `<t:ItemId Id="${escapeXml(id)}"/>`).join('');
+  return `<m:CopyItem><m:ToFolderId>${buildResolvedFolderId(destinationFolderId)}</m:ToFolderId><m:ItemIds>${ids}</m:ItemIds></m:CopyItem>`;
 }
 
 export function buildMarkAsJunk(itemIds: string[], isJunk: boolean, moveItem: boolean): string {

@@ -199,7 +199,9 @@ Get one or more messages by their IDs with full details.
 **Response:**
 ```json
 {
-  "ok": true,
+  "ok": false,
+  "total_count": 3,
+  "returned_count": 1,
   "messages": [
     {
       "id": "AAMkADI1...",
@@ -219,9 +221,14 @@ Get one or more messages by their IDs with full details.
         }
       ]
     }
+  ],
+  "errors": [
+    { "id": "AAMkADI2...", "error": "ErrorItemNotFound: The item cannot be found" },
+    { "id": "AAMkADI3...", "error": "ErrorAccessDenied: Access is denied" }
   ]
 }
 ```
+`ok` is `true` only when all requested messages were returned (`errors` is empty).
 
 ---
 
@@ -269,21 +276,19 @@ Update one or more existing messages.
 **Response:**
 ```json
 {
-  "ok": true,
-  "updated_count": 2,
-  "failed_count": 0,
-  "results": [
-    {
-      "id": "AAMkADI1...",
-      "ok": true
-    },
-    {
-      "id": "AAMkADI2...",
-      "ok": true
-    }
+  "ok": false,
+  "total_count": 3,
+  "updated_count": 1,
+  "failed_count": 2,
+  "updated_ids": ["AAMkADI1..."],
+  "errors": [
+    { "id": "AAMkADI2...", "error": "ErrorInvalidIdMalformed: Id is malformed." },
+    { "id": "AAMkADI3...", "error": "ErrorChangeKeyConflict: ChangeKey is wrong" }
   ]
 }
 ```
+
+Note: update_messages first runs a batch GetItem to fetch ChangeKeys; failed items are reported in `errors` with the real EWS response code (e.g. `ErrorInvalidIdMalformed`, `ErrorItemNotFound`) correlated with the requested ID.
 
 ---
 
@@ -298,7 +303,15 @@ Delete one or more messages.
 **Response:**
 ```json
 {
-  "ok": true
+  "ok": false,
+  "total_count": 3,
+  "deleted_count": 1,
+  "failed_count": 2,
+  "deleted_ids": ["AAMkADI1..."],
+  "errors": [
+    { "id": "AAMkADI2...", "error": "ErrorItemNotFound: The item cannot be found" },
+    { "id": "AAMkADI3...", "error": "ErrorAccessDenied: Access is denied" }
+  ]
 }
 ```
 
@@ -315,12 +328,16 @@ Move one or more messages to a destination folder.
 **Response:**
 ```json
 {
-  "ok": true,
-  "moved": [
-    {
-      "old_message_id": "AAMkADI1...",
-      "new_message_id": "AAMkADI2..."
-    }
+  "ok": false,
+  "total_count": 3,
+  "moved_count": 1,
+  "failed_count": 2,
+  "moved_ids": [
+    { "old": "AAMkADI1...", "new": "AAMkADI9..." }
+  ],
+  "errors": [
+    { "id": "AAMkADI2...", "error": "ErrorItemNotFound: The item cannot be found" },
+    { "id": "AAMkADI3...", "error": "ErrorAccessDenied: Access is denied" }
   ]
 }
 ```
@@ -338,12 +355,16 @@ Copy one or more messages to a destination folder.
 **Response:**
 ```json
 {
-  "ok": true,
-  "copied": [
-    {
-      "old_message_id": "AAMkADI1...",
-      "new_message_id": "AAMkADI2..."
-    }
+  "ok": false,
+  "total_count": 3,
+  "copied_count": 1,
+  "failed_count": 2,
+  "copied_ids": [
+    { "old": "AAMkADI1...", "new": "AAMkADI9..." }
+  ],
+  "errors": [
+    { "id": "AAMkADI2...", "error": "ErrorItemNotFound: The item cannot be found" },
+    { "id": "AAMkADI3...", "error": "ErrorAccessDenied: Access is denied" }
   ]
 }
 ```
