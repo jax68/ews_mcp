@@ -229,6 +229,7 @@ Get one or more messages by their IDs with full details.
 }
 ```
 `ok` is `true` only when all requested messages were returned (`errors` is empty).
+The `errors` and `failed_count` fields are present only when at least one item failed; on full success both are omitted from the response.
 
 ---
 
