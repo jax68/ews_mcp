@@ -202,6 +202,7 @@ Get one or more messages by their IDs with full details.
   "ok": false,
   "total_count": 3,
   "returned_count": 1,
+  "failed_count": 2,
   "messages": [
     {
       "id": "AAMkADI1...",
@@ -229,7 +230,8 @@ Get one or more messages by their IDs with full details.
 }
 ```
 `ok` is `true` only when all requested messages were returned (`errors` is empty).
-The `errors` and `failed_count` fields are present only when at least one item failed; on full success both are omitted from the response.
+The `failed_count` and `errors` fields are present only when at least one item failed; on full success both are omitted from the response.
+All batch tools (get/update/delete/move/copy_messages) return fields in this order: status (`ok`), then counters (`total_count`, success count, `failed_count`), then arrays (`messages`/`*_ids`), then `errors`.
 
 ---
 
