@@ -304,7 +304,7 @@ export function buildCreateAndSendMessage(to: string[], subject: string, body: s
 
 export function buildUpdateItem(itemId: string, updates: { subject?: string; body?: string; bodyType?: BodyType; to?: string[]; cc?: string[]; bcc?: string[]; isRead?: boolean }): string {
   let updateFields = '';
-  if (updates.subject !== undefined) updateFields += `<t:SetItemField><t:FieldURI FieldURI="message:Subject"/><t:Message><t:Subject>${escapeXml(updates.subject)}</t:Subject></t:Message></t:SetItemField>`;
+  if (updates.subject !== undefined) updateFields += `<t:SetItemField><t:FieldURI FieldURI="item:Subject"/><t:Message><t:Subject>${escapeXml(updates.subject)}</t:Subject></t:Message></t:SetItemField>`;
   if (updates.body !== undefined) {
     const bodyType = updates.bodyType === 'text' ? 'Text' : 'HTML';
     updateFields += `<t:SetItemField><t:FieldURI FieldURI="item:Body"/><t:Message><t:Body BodyType="${bodyType}">${escapeXml(updates.body)}</t:Body></t:Message></t:SetItemField>`;
@@ -399,7 +399,7 @@ export function buildBatchUpdateItem(
 ): string {
   const itemChanges = items.map(item => {
     const updateBlocks: string[] = [];
-    if (updates.subject !== undefined) updateBlocks.push(`<t:SetItemField><t:FieldURI FieldURI="message:Subject"/><t:Message><t:Subject>${escapeXml(updates.subject)}</t:Subject></t:Message></t:SetItemField>`);
+    if (updates.subject !== undefined) updateBlocks.push(`<t:SetItemField><t:FieldURI FieldURI="item:Subject"/><t:Message><t:Subject>${escapeXml(updates.subject)}</t:Subject></t:Message></t:SetItemField>`);
     if (updates.body !== undefined) {
       const bodyType = updates.bodyType === 'text' ? 'Text' : 'HTML';
       updateBlocks.push(`<t:SetItemField><t:FieldURI FieldURI="item:Body"/><t:Message><t:Body BodyType="${bodyType}">${escapeXml(updates.body)}</t:Body></t:Message></t:SetItemField>`);
