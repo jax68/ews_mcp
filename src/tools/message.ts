@@ -14,9 +14,6 @@ export interface BatchError {
   error: string;
 }
 
-// Field order mirrors the JSON key order of tool responses:
-// status first, then counters (failed_count right after the other counters),
-// then lists (messages/ids), and errors last.
 export interface BatchMessagesResult {
   ok: boolean;
   total_count: number;
@@ -33,33 +30,6 @@ export interface BatchMessagesResult {
   updated_ids?: string[];
   // Per-item failures; omitted entirely when there are no errors.
   errors?: BatchError[];
-}
-
-// Build the shared batch result fields: `errors` and `failed_count` are included
-// only when at least one item failed.
-function batchResultFields(errors: BatchError[]): { failed_count?: number; errors?: BatchError[] } {
-  return errors.length > 0 ? { failed_count: errors.length, errors } : {};
-}
-
-// Normalize key order for batch responses so the JSON follows the convention:
-// status (ok) first, then all counters (failed_count right after the other
-// counters), then lists (messages/ids), and errors last. Unknown keys keep
-// their relative order at the end.
-function orderedBatchResult(result: BatchMessagesResult): BatchMessagesResult {
-  const keyOrder = [
-    'ok',
-    'total_count', 'returned_count', 'deleted_count', 'copied_count', 'moved_count', 'updated_count', 'failed_count',
-    'messages', 'deleted_ids', 'copied_ids', 'moved_ids', 'updated_ids',
-    'errors',
-  ];
-  const out: Record<string, unknown> = {};
-  for (const key of keyOrder) {
-    if (key in result) out[key] = (result as Record<string, unknown>)[key];
-  }
-  for (const key of Object.keys(result)) {
-    if (!(key in out)) out[key] = (result as Record<string, unknown>)[key];
-  }
-  return out as BatchMessagesResult;
 }
 
 export class MessageTools {
@@ -163,7 +133,7 @@ export class MessageTools {
     if (!getItemResponseMessages) {
       // Malformed or unexpected response — report every requested id as failed
       for (const id of args.ids) errors.push({ id, error: 'Invalid GetItem response' });
-      return { ok: false, total_count: args.ids.length, returned_count: 0, messages, ...batchResultFields(errors) };
+      return { ok: false, total_count: args.ids.length, returned_count: 0, failed_count: errors.length, messages, errors };
     }
 
     const responseMsgArray = Array.isArray(getItemResponseMessages) ? getItemResponseMessages : [getItemResponseMessages];
@@ -193,7 +163,7 @@ export class MessageTools {
       if (!requestedFields.includes('path')) delete message.path;
     }
 
-    return { ok: errors.length === 0, total_count: args.ids.length, returned_count: messages.length, messages, ...batchResultFields(errors) };
+    return { ok: errors.length === 0, total_count: args.ids.length, returned_count: messages.length, ...(errors.length > 0 && { failed_count: errors.length }), messages, ...(errors.length > 0 && { errors }) };
   }
 
   async sendMessage(args: { to: string[]; subject?: string; body?: string; body_type?: BodyType; cc?: string[]; bcc?: string[]; importance?: Importance; just_draft?: boolean; mailbox?: string }): Promise<{ message_id: string; sent: boolean }> {
@@ -224,7 +194,7 @@ export class MessageTools {
     const errors: BatchError[] = [...getErrors];
     
     if (itemsWithKeys.length === 0) {
-      return { ok: false, total_count: args.ids.length, updated_count: 0, updated_ids: [], ...batchResultFields(errors) };
+      return { ok: false, total_count: args.ids.length, updated_count: 0, failed_count: errors.length, updated_ids: [], errors };
     }
 
     let finalCategories: string[] | undefined;
@@ -283,7 +253,7 @@ export class MessageTools {
       }
     }
 
-    return { ok: errors.length === 0, total_count: args.ids.length, updated_count: updatedIds.length, updated_ids: updatedIds, ...batchResultFields(errors) };
+    return { ok: errors.length === 0, total_count: args.ids.length, updated_count: updatedIds.length, ...(errors.length > 0 && { failed_count: errors.length }), updated_ids: updatedIds, ...(errors.length > 0 && { errors }) };
   }
 
   async deleteMessages(args: { ids: string[]; delete_type?: DeleteType; mailbox?: string }): Promise<BatchMessagesResult> {
@@ -294,7 +264,7 @@ export class MessageTools {
     const { succeeded, errors } = parseBatchOperationResponse(parsed, 'Delete', args.ids);
     const deletedIds = succeeded.map(s => s.itemId);
 
-    return { ok: errors.length === 0, total_count: args.ids.length, deleted_count: deletedIds.length, deleted_ids: deletedIds, ...batchResultFields(errors) };
+    return { ok: errors.length === 0, total_count: args.ids.length, deleted_count: deletedIds.length, ...(errors.length > 0 && { failed_count: errors.length }), deleted_ids: deletedIds, ...(errors.length > 0 && { errors }) };
   }
 
   async moveMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<BatchMessagesResult> {
@@ -305,7 +275,7 @@ export class MessageTools {
     const { succeeded, errors } = parseBatchOperationResponse(parsed, 'Move', args.ids);
     const movedIds = succeeded.map(s => ({ old: s.itemId, new: s.newItemId || s.itemId }));
 
-    return { ok: errors.length === 0, total_count: args.ids.length, moved_count: movedIds.length, moved_ids: movedIds, ...batchResultFields(errors) };
+    return { ok: errors.length === 0, total_count: args.ids.length, moved_count: movedIds.length, ...(errors.length > 0 && { failed_count: errors.length }), moved_ids: movedIds, ...(errors.length > 0 && { errors }) };
   }
 
   async copyMessages(args: { ids: string[]; destination: string; mailbox?: string }): Promise<BatchMessagesResult> {
@@ -316,7 +286,7 @@ export class MessageTools {
     const { succeeded, errors } = parseBatchOperationResponse(parsed, 'Copy', args.ids);
     const copiedIds = succeeded.map(s => ({ old: s.itemId, new: s.newItemId || s.itemId }));
 
-    return { ok: errors.length === 0, total_count: args.ids.length, copied_count: copiedIds.length, copied_ids: copiedIds, ...batchResultFields(errors) };
+    return { ok: errors.length === 0, total_count: args.ids.length, copied_count: copiedIds.length, ...(errors.length > 0 && { failed_count: errors.length }), copied_ids: copiedIds, ...(errors.length > 0 && { errors }) };
   }
 
   async markAsJunk(args: { message_ids: string[]; is_junk?: boolean; move_item?: boolean; mailbox?: string }): Promise<{}> {
