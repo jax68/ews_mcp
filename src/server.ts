@@ -196,7 +196,7 @@ export function createServer(config: Config): McpServer {
 
   server.tool(
     'search_messages',
-    'Search messages in a folder using AQS (Advanced Query Syntax). Examples: "from:john subject:report", "hasAttachments:true received:2024-01-01..2024-12-31". Returns next_offset for pagination if more results are available.',
+    'Search messages in a folder using AQS (Advanced Query Syntax). Examples: "from:john subject:report", "hasAttachments:true received:2024-01-01T00:00:00..2024-12-31T23:59:59". Returns next_offset for pagination if more results are available.',
     {
       folder: z.string().optional().describe('Folder path to search in. Default: inbox'),
       query: z.string().optional().describe('AQS query string (e.g. "from:john subject:report")'),
